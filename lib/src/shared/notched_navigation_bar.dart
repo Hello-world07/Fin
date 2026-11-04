@@ -824,125 +824,200 @@ class NotchedNavigationBar extends StatelessWidget {
     }
     final tokens = AppTheme.homePaletteOf(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final narrow = MediaQuery.sizeOf(context).width < 360;
-    final addSize = narrow ? 52.0 : 60.0;
+    final narrow = MediaQuery.sizeOf(context).width < 340;
+    final highContrast = MediaQuery.highContrastOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        narrow ? 12 : 16,
         0,
-        16,
+        narrow ? 12 : 16,
         NotchedNavigationMetrics._safeBottom(context) +
             NotchedNavigationMetrics.bottomMargin,
       ),
       child: SizedBox(
         height: NotchedNavigationMetrics.height,
-        child: Row(
-          children: [
-            Expanded(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(32),
-                  boxShadow: dark
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: tokens.text.withValues(alpha: .12),
-                            blurRadius: 24,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(32),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: tokens.surface.withValues(alpha: .92),
-                        borderRadius: BorderRadius.circular(32),
-                        border: Border.all(color: tokens.line),
-                      ),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final showLabel = constraints.maxWidth >= 244;
-                          final activeWidth = showLabel
-                              ? math.min(
-                                  112.0,
-                                  math.max(64.0, constraints.maxWidth - 3 * 48),
-                                )
-                              : constraints.maxWidth / 4;
-                          final otherWidth =
-                              (constraints.maxWidth - activeWidth) / 3;
-                          return Stack(
-                            children: [
-                              AnimatedPositioned(
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
-                                left: selectedIndex * otherWidth,
-                                top: 8,
-                                width: activeWidth,
-                                height: 48,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: tokens.brand,
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
-                                ),
-                              ),
-                              Row(
-                                children: [
-                                  for (var index = 0; index < 4; index++)
-                                    _tab(
-                                      context,
-                                      index,
-                                      index == selectedIndex
-                                          ? activeWidth
-                                          : otherWidth,
-                                      showLabel: showLabel,
-                                    ),
-                                ],
-                              ),
-                            ],
-                          );
-                        },
-                      ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: dark
+                ? null
+                : [
+                    BoxShadow(
+                      color: tokens.text.withValues(alpha: .10),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
                     ),
+                  ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: highContrast ? 0 : 16,
+                sigmaY: highContrast ? 0 : 16,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  gradient: highContrast
+                      ? null
+                      : LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            tokens.surface.withValues(alpha: dark ? .86 : .84),
+                            tokens.surface.withValues(alpha: dark ? .72 : .68),
+                          ],
+                        ),
+                  color: highContrast ? tokens.surface : null,
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(
+                    color: highContrast
+                        ? tokens.line
+                        : tokens.line.withValues(alpha: .72),
                   ),
+                ),
+                child: Stack(
+                  children: [
+                    if (!highContrast)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: _GlassRimPainter(
+                              highlight: dark ? tokens.text : tokens.surface,
+                              lowlight: tokens.line,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final showLabel =
+                                  constraints.maxWidth >= 205 &&
+                                  MediaQuery.textScalerOf(context).scale(12) <=
+                                      17;
+                              final activeWidth = showLabel
+                                  ? math.min(
+                                      96.0,
+                                      constraints.maxWidth - 3 * 44,
+                                    )
+                                  : constraints.maxWidth / 4;
+                              final otherWidth =
+                                  (constraints.maxWidth - activeWidth) / 3;
+                              return Stack(
+                                children: [
+                                  AnimatedPositioned(
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 220),
+                                    curve: Curves.easeOutCubic,
+                                    left: selectedIndex * otherWidth,
+                                    top: 7,
+                                    width: activeWidth,
+                                    height: 48,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [
+                                            tokens.surface.withValues(
+                                              alpha: dark ? .27 : .94,
+                                            ),
+                                            (dark
+                                                    ? tokens.text
+                                                    : tokens.surface)
+                                                .withValues(
+                                                  alpha: dark ? .10 : .48,
+                                                ),
+                                          ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(24),
+                                        border: Border.all(
+                                          color:
+                                              (dark
+                                                      ? tokens.text
+                                                      : tokens.surface)
+                                                  .withValues(
+                                                    alpha: dark ? .20 : .82,
+                                                  ),
+                                        ),
+                                        boxShadow: highContrast
+                                            ? null
+                                            : [
+                                                BoxShadow(
+                                                  color: tokens.text.withValues(
+                                                    alpha: dark ? .12 : .07,
+                                                  ),
+                                                  blurRadius: 8,
+                                                  offset: const Offset(0, 2),
+                                                ),
+                                              ],
+                                      ),
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      for (var index = 0; index < 4; index++)
+                                        _tab(
+                                          context,
+                                          index,
+                                          index == selectedIndex
+                                              ? activeWidth
+                                              : otherWidth,
+                                          showLabel: showLabel,
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Container(width: 1, height: 28, color: tokens.line),
+                        const SizedBox(width: 4),
+                        _DockActionButton(
+                          label: 'Ask FinKeep',
+                          size: 44,
+                          icon: Icons.auto_awesome_outlined,
+                          fill: tokens.surfaceAlt,
+                          iconColor: tokens.text,
+                          glow: tokens.text,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            if (onAsk != null) {
+                              onAsk!();
+                            } else {
+                              openAskFinKeep(context);
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 4),
+                        _DockActionButton(
+                          label: 'Add record',
+                          size: narrow ? 48 : 50,
+                          icon: Icons.add,
+                          fill: tokens.brand,
+                          iconColor: tokens.onBrand,
+                          glow: tokens.brand,
+                          rotateOnPress: true,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            showAddMenu(context, tabIndex: selectedIndex);
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
-            SizedBox(width: narrow ? 6 : 8),
-            _DockActionButton(
-              label: 'Ask FinKeep',
-              size: 44,
-              icon: Icons.auto_awesome_outlined,
-              fill: tokens.surfaceAlt,
-              iconColor: tokens.brand,
-              glow: tokens.brand,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                if (onAsk != null) {
-                  onAsk!();
-                } else {
-                  openAskFinKeep(context);
-                }
-              },
-            ),
-            SizedBox(width: narrow ? 6 : 8),
-            _DockActionButton(
-              label: 'Add record',
-              size: addSize,
-              icon: Icons.add,
-              fill: tokens.brand,
-              iconColor: tokens.onBrand,
-              glow: tokens.brand,
-              rotateOnPress: true,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                showAddMenu(context, tabIndex: selectedIndex);
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -971,7 +1046,9 @@ class NotchedNavigationBar extends StatelessWidget {
             onSelected(index);
           },
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             width: width,
             height: 48,
@@ -981,11 +1058,7 @@ class NotchedNavigationBar extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  _dockIcon(index, selected),
-                  size: 24,
-                  color: selected ? tokens.onBrand : ink,
-                ),
+                Icon(_dockIcon(index, selected), size: 24, color: ink),
                 if (selected && showLabel) ...[
                   const SizedBox(width: 5),
                   Flexible(
@@ -996,7 +1069,7 @@ class NotchedNavigationBar extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: tokens.onBrand,
+                        color: ink,
                       ),
                     ),
                   ),
@@ -1008,6 +1081,52 @@ class NotchedNavigationBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _GlassRimPainter extends CustomPainter {
+  const _GlassRimPainter({required this.highlight, required this.lowlight});
+
+  final Color highlight;
+  final Color lowlight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rim = RRect.fromRectAndRadius(
+      rect.deflate(.75),
+      const Radius.circular(31),
+    );
+    canvas.drawRRect(
+      rim,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            highlight.withValues(alpha: .72),
+            highlight.withValues(alpha: .04),
+            lowlight.withValues(alpha: .28),
+          ],
+          stops: const [0, .53, 1],
+        ).createShader(rect),
+    );
+    canvas.drawOval(
+      Rect.fromLTWH(-size.width * .10, -25, size.width * .72, 48),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            highlight.withValues(alpha: .18),
+            highlight.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromLTWH(0, -25, size.width * .62, 48)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter oldDelegate) =>
+      highlight != oldDelegate.highlight || lowlight != oldDelegate.lowlight;
 }
 
 class _DockActionButton extends StatefulWidget {
@@ -1054,13 +1173,16 @@ class _DockActionButtonState extends State<_DockActionButton> {
             duration: duration,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: widget.glow.withValues(alpha: _pressed ? .30 : .16),
-                  blurRadius: _pressed ? 22 : 16,
-                  spreadRadius: _pressed ? 2 : 1,
-                ),
-              ],
+              boxShadow: widget.rotateOnPress
+                  ? [
+                      BoxShadow(
+                        color: widget.glow.withValues(
+                          alpha: _pressed ? .22 : .10,
+                        ),
+                        blurRadius: _pressed ? 18 : 12,
+                      ),
+                    ]
+                  : null,
             ),
             child: Material(
               color: widget.fill,

@@ -62,6 +62,7 @@ class EmiPayments extends Table {
 class MoneyRecords extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get personName => text().withLength(min: 1, max: 90)();
+  TextColumn get personTag => text().nullable().withLength(max: 24)();
   TextColumn get direction => textEnum<MoneyDirection>()();
   IntColumn get amountPaise => integer()();
   DateTimeColumn get recordDate => dateTime()();
@@ -200,7 +201,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -279,6 +280,9 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(cardEmiConversions);
         await m.createTable(cardConversionPayments);
         await _createCardIndexes();
+      }
+      if (from < 9) {
+        await m.addColumn(moneyRecords, moneyRecords.personTag);
       }
     },
   );

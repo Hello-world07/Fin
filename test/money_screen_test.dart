@@ -24,6 +24,225 @@ void main() {
 
   tearDown(() => database.close());
 
+  test(
+    'v8 Money records keep their notes after the person-label migration',
+    () async {
+      await database.close();
+      database = AppDatabase.test(
+        NativeDatabase.memory(
+          setup: (raw) {
+            raw.execute('''
+        CREATE TABLE money_records (
+          id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+          person_name TEXT NOT NULL,
+          direction TEXT NOT NULL,
+          amount_paise INTEGER NOT NULL,
+          record_date INTEGER NOT NULL,
+          due_date INTEGER,
+          payment_method_id INTEGER,
+          status TEXT NOT NULL,
+          notes TEXT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )
+      ''');
+            raw.execute('''
+        INSERT INTO money_records
+          (person_name, direction, amount_paise, record_date, status, notes,
+           created_at, updated_at)
+        VALUES ('Sandeep', 'borrowed', 120000, 1792454400, 'active',
+                'School fees', 1792454400, 1792454400)
+      ''');
+            raw.execute('PRAGMA user_version = 8');
+          },
+        ),
+      );
+      final record = await database.select(database.moneyRecords).getSingle();
+      expect(record.personName, 'Sandeep');
+      expect(record.personTag, isNull);
+      expect(record.amountPaise, 120000);
+      expect(record.notes, 'School fees');
+    },
+  );
+
+  testWidgets('same-name records show their notes and can be separated', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    const longNote =
+        'Office expenses for the shared trip, including train tickets, '
+        'hotel deposit, meals, and the amount due back after the final split.';
+    await repository.saveMoneyRecord(
+      MoneyRecordsCompanion.insert(
+        personName: 'Sandeep',
+        direction: MoneyDirection.borrowed,
+        amountPaise: 120000,
+        recordDate: DateTime(2026, 10, 20),
+        status: MoneyStatus.active,
+        notes: const Value('School fees'),
+      ),
+    );
+    await repository.saveMoneyRecord(
+      MoneyRecordsCompanion.insert(
+        personName: 'Sandeep',
+        direction: MoneyDirection.borrowed,
+        amountPaise: 300000,
+        recordDate: DateTime(2026, 10, 21),
+        status: MoneyStatus.active,
+        notes: const Value(longNote),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          financeRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const MoneyPersonScreen('Sandeep', MoneyDirection.borrowed),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('School fees'), findsOneWidget);
+    expect(find.text(longNote), findsOneWidget);
+    expect(tester.widget<Text>(find.text(longNote)).maxLines, 2);
+    await tester.ensureVisible(find.text(longNote));
+    await tester.pump();
+    await tester.tap(find.text(longNote));
+    await tester.pump();
+    expect(tester.widget<Text>(find.text(longNote)).maxLines, isNull);
+    await tester.tap(find.byTooltip('Edit this record').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a record'), findsNothing);
+    expect(find.text('Edit Record'), findsOneWidget);
+    await tester.tap(find.text('Different person with same name?'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -260));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.hintText == 'e.g. Work or Family',
+      ),
+      'Work',
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    final names = await database.select(database.moneyRecords).get();
+    expect(
+      names.where((record) => record.personName == 'Sandeep'),
+      hasLength(2),
+    );
+    expect(
+      names.map((record) => record.personTag),
+      containsAll([null, 'Work']),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          financeRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: MaterialApp(theme: AppTheme.light(), home: const MoneyScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Money borrowed'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('borrowed:sandeep|')), findsOneWidget);
+    expect(find.byKey(const ValueKey('borrowed:sandeep|work')), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('borrowed:sandeep|work')),
+    );
+    await tester.longPress(find.byKey(const ValueKey('borrowed:sandeep|work')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add record'));
+    await tester.pumpAndSettle();
+    final labelField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.hintText == 'e.g. Work or Family',
+    );
+    await tester.drag(find.byType(ListView).last, const Offset(0, -260));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(labelField).controller?.text, 'Work');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('new same-name record asks before merging people', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.reset);
+    await repository.saveMoneyRecord(
+      MoneyRecordsCompanion.insert(
+        personName: 'Sandeep',
+        direction: MoneyDirection.borrowed,
+        amountPaise: 120000,
+        recordDate: DateTime(2026, 10, 20),
+        status: MoneyStatus.active,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(database),
+          financeRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    openFinanceSheet(context, const MoneyFormSheet()),
+                child: const Text('Open form'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open form'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I borrowed'));
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.hintText == '0.00',
+      ),
+      '300',
+    );
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.hintText == 'Select or enter person',
+      ),
+      'Sandeep',
+    );
+    await tester.tap(find.text('03 · Review'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save record'));
+    await tester.pumpAndSettle();
+    expect(find.text('Same person?'), findsOneWidget);
+    await tester.tap(find.text('Different person'));
+    await tester.pumpAndSettle();
+    expect(find.text('Person label'), findsOneWidget);
+    expect(await database.select(database.moneyRecords).get(), hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets('Money edit saves from Details and date tiles match on a phone', (
     tester,
   ) async {

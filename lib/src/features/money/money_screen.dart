@@ -41,6 +41,12 @@ String _moneyPhoneKey(String name) =>
 String _moneyUpiKey(String name) => 'money.upi.${name.trim().toLowerCase()}';
 String _moneyRemindedKey(int id) => 'money.reminded.$id';
 
+String _moneyPersonKey(String name, String? tag) =>
+    '${name.trim().toLowerCase()}|${tag?.trim().toLowerCase() ?? ''}';
+
+String _moneyPersonSettingName(String name, String? tag) =>
+    tag == null || tag.trim().isEmpty ? name : '${name.trim()}|${tag.trim()}';
+
 String? _upiIdError(String? value) {
   final id = value?.trim() ?? '';
   if (id.isEmpty) return 'Enter the payee UPI ID';
@@ -128,7 +134,10 @@ Future<void> _shareMoneyReminder(
   int? amountPaise,
 }) async {
   final db = ProviderScope.containerOf(context).read(databaseProvider);
-  final phone = await _savedMoneyPhone(db, detail.record.personName);
+  final phone = await _savedMoneyPhone(
+    db,
+    _moneyPersonSettingName(detail.record.personName, detail.record.personTag),
+  );
   if (!context.mounted) return;
   if (phone == null || _whatsAppDigits(phone).length < 11) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -326,7 +335,10 @@ Future<void> _payBorrowedRecord(
     return;
   }
   final db = ProviderScope.containerOf(context).read(databaseProvider);
-  final savedId = await _savedMoneyUpi(db, detail.record.personName);
+  final savedId = await _savedMoneyUpi(
+    db,
+    _moneyPersonSettingName(detail.record.personName, detail.record.personTag),
+  );
   if (!context.mounted) return;
   final payment = await showDialog<(String, int)>(
     context: context,
@@ -366,7 +378,12 @@ Future<void> _payBorrowedRecord(
           .into(db.settings)
           .insertOnConflictUpdate(
             SettingsCompanion.insert(
-              key: _moneyUpiKey(detail.record.personName),
+              key: _moneyUpiKey(
+                _moneyPersonSettingName(
+                  detail.record.personName,
+                  detail.record.personTag,
+                ),
+              ),
               value: upiId,
             ),
           );
@@ -443,10 +460,15 @@ String _moneyDatedDue(DateTime due, DateTime today) =>
     formatDatedDistance(due, today);
 
 class _PersonBalance {
-  _PersonBalance(this.name, this.records);
+  _PersonBalance(this.name, this.records, {this.tag});
 
   final String name;
+  final String? tag;
   final List<MoneyRecordDetail> records;
+
+  String get displayLabel => tag?.trim().isNotEmpty == true
+      ? '${displayName(name)} · ${tag!.trim()}'
+      : displayName(name);
 
   late final int total = records.fold(
     0,
@@ -508,12 +530,19 @@ List<_PersonBalance> _groupMoneyRecords(List<MoneyRecordDetail> records) {
   final grouped = <String, List<MoneyRecordDetail>>{};
   for (final item in records) {
     grouped
-        .putIfAbsent(item.record.personName.trim().toLowerCase(), () => [])
+        .putIfAbsent(
+          _moneyPersonKey(item.record.personName, item.record.personTag),
+          () => [],
+        )
         .add(item);
   }
   final people = [
     for (final group in grouped.values)
-      _PersonBalance(group.first.record.personName.trim(), group),
+      _PersonBalance(
+        group.first.record.personName.trim(),
+        group,
+        tag: group.first.record.personTag,
+      ),
   ];
   people.sort((a, b) {
     if (a.overdue != b.overdue) return a.overdue ? -1 : 1;
@@ -528,7 +557,7 @@ List<_PersonBalance> _groupMoneyRecords(List<MoneyRecordDetail> records) {
       final order = aDue.compareTo(bDue);
       if (order != 0) return order;
     }
-    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    return a.displayLabel.toLowerCase().compareTo(b.displayLabel.toLowerCase());
   });
   return people;
 }
@@ -761,9 +790,9 @@ class _MoneyVisualData {
   late final List<_PersonBalance> dueSoonPeople = active
       .where(
         (person) => dueSoonRecords.any(
-          (item) =>
-              item.record.personName.trim().toLowerCase() ==
-              person.name.trim().toLowerCase(),
+          (item) => person.records.any(
+            (record) => record.record.id == item.record.id,
+          ),
         ),
       )
       .toList();
@@ -887,7 +916,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
               ListTile(
                 title: Text(displayName(detail.record.personName)),
                 subtitle: Text(
-                  '${formatDate(detail.record.recordDate)} · ${detail.summary.remainingAmountPaise == 0 ? 'Settled' : 'Open'}',
+                  'Recorded ${formatDate(detail.record.recordDate)} · ${detail.summary.remainingAmountPaise == 0 ? 'Settled' : 'Open'}${detail.record.notes?.trim().isNotEmpty == true ? '\n${detail.record.notes!.trim()}' : ''}',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 trailing: AmountText(detail.summary.remainingAmountPaise),
                 onTap: () => Navigator.pop(sheetContext, detail),
@@ -909,7 +940,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(title: Text(displayName(person.name))),
+            ListTile(title: Text(person.displayLabel)),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Edit'),
@@ -954,6 +985,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
         MoneyFormSheet(
           initialDirection: _direction,
           initialPerson: person.name,
+          initialPersonTag: person.tag,
         ),
       );
       return;
@@ -961,7 +993,8 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     if (action == _MoneyRowAction.history) {
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => MoneyPersonScreen(person.name, _direction),
+          builder: (_) =>
+              MoneyPersonScreen(person.name, _direction, personTag: person.tag),
         ),
       );
       return;
@@ -1065,7 +1098,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
         _MoneyFilter.settled => person.remaining == 0,
       };
       return matches &&
-          (query.isEmpty || person.name.toLowerCase().contains(query));
+          (query.isEmpty || person.displayLabel.toLowerCase().contains(query));
     }).toList();
     final grouped = <DueListGroup, List<_PersonBalance>>{};
     final settled = <_PersonBalance>[];
@@ -1423,7 +1456,7 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: _MoneyPersonTile(
                           key: ValueKey(
-                            '${direction.name}:${person.name.toLowerCase()}',
+                            '${direction.name}:${_moneyPersonKey(person.name, person.tag)}',
                           ),
                           person: person,
                           direction: direction,
@@ -1449,8 +1482,11 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
                               : null,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  MoneyPersonScreen(person.name, direction),
+                              builder: (_) => MoneyPersonScreen(
+                                person.name,
+                                direction,
+                                personTag: person.tag,
+                              ),
                             ),
                           ),
                           onLongPress: () => _showPersonActions(person),
@@ -2029,7 +2065,7 @@ class _MoneyInsightSheetState extends State<_MoneyInsightSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      displayName(person.name),
+                      person.displayLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2161,7 +2197,7 @@ class _MoneyInsightSheetState extends State<_MoneyInsightSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    displayName(person.name),
+                    person.displayLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -2195,7 +2231,7 @@ class _MoneyInsightSheetState extends State<_MoneyInsightSheet> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(displayName(person.name))),
+                      Expanded(child: Text(person.displayLabel)),
                       AmountText(person.remaining),
                     ],
                   ),
@@ -2404,6 +2440,16 @@ class _MoneyPersonTileState extends State<_MoneyPersonTile> {
                                         fontWeight: FontWeight.w700,
                                       ),
                                 ),
+                                if (person.tag?.trim().isNotEmpty == true)
+                                  Text(
+                                    person.tag!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: secondary?.copyWith(
+                                      color: palette.text2,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 const SizedBox(height: 3),
                                 Text(
                                   status,
@@ -2571,7 +2617,7 @@ class _MoneyPersonTileState extends State<_MoneyPersonTile> {
                     ),
                     const SizedBox(width: 8),
                     Semantics(
-                      label: 'Open ${displayName(person.name)} records',
+                      label: 'Open ${person.displayLabel} records',
                       child: Icon(
                         Icons.chevron_right,
                         size: 18,
@@ -2590,9 +2636,15 @@ class _MoneyPersonTileState extends State<_MoneyPersonTile> {
 }
 
 class MoneyPersonScreen extends ConsumerStatefulWidget {
-  const MoneyPersonScreen(this.personName, this.direction, {super.key});
+  const MoneyPersonScreen(
+    this.personName,
+    this.direction, {
+    super.key,
+    this.personTag,
+  });
   final String personName;
   final MoneyDirection direction;
+  final String? personTag;
 
   @override
   ConsumerState<MoneyPersonScreen> createState() => _MoneyPersonScreenState();
@@ -2618,9 +2670,9 @@ class _MoneyPersonScreenState extends ConsumerState<MoneyPersonScreen> {
               ListTile(
                 title: AmountText(detail.summary.remainingAmountPaise),
                 subtitle: Text(
-                  detail.record.dueDate == null
-                      ? 'No due date'
-                      : 'Due ${formatDate(detail.record.dueDate!)}',
+                  'Recorded ${formatDate(detail.record.recordDate)} · ${detail.record.dueDate == null ? 'No due date' : 'Due ${formatDate(detail.record.dueDate!)}'}${detail.record.notes?.trim().isNotEmpty == true ? '\n${detail.record.notes!.trim()}' : ''}',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 onTap: () => Navigator.pop(sheet, detail),
               ),
@@ -2641,8 +2693,11 @@ class _MoneyPersonScreenState extends ConsumerState<MoneyPersonScreen> {
                 .where(
                   (item) =>
                       item.record.direction == widget.direction &&
-                      item.record.personName.trim().toLowerCase() ==
-                          widget.personName.trim().toLowerCase(),
+                      _moneyPersonKey(
+                            item.record.personName,
+                            item.record.personTag,
+                          ) ==
+                          _moneyPersonKey(widget.personName, widget.personTag),
                 )
                 .toList()
               ..sort(
@@ -2656,14 +2711,22 @@ class _MoneyPersonScreenState extends ConsumerState<MoneyPersonScreen> {
         final settled = records
             .where((item) => item.summary.remainingAmountPaise == 0)
             .toList();
-        final person = _PersonBalance(widget.personName, records);
+        final person = _PersonBalance(
+          widget.personName,
+          records,
+          tag: widget.personTag,
+        );
         final colors = AppTheme.homePaletteOf(context);
         final oldestOpen = [...open]
           ..sort((a, b) => a.record.recordDate.compareTo(b.record.recordDate));
         final repayment = oldestOpen.firstOrNull;
         return Scaffold(
           appBar: AppBar(
-            title: Text(displayName(widget.personName)),
+            title: Text(
+              widget.personTag?.trim().isNotEmpty == true
+                  ? '${displayName(widget.personName)} · ${widget.personTag}'
+                  : displayName(widget.personName),
+            ),
             actions: [
               if (records.isNotEmpty)
                 PopupMenuButton<String>(
@@ -2941,6 +3004,10 @@ class _MoneyPersonScreenState extends ConsumerState<MoneyPersonScreen> {
                               ? null
                               : () => _settle(item),
                           onExtend: () => _extend(item),
+                          onEdit: () => openFinanceSheet(
+                            context,
+                            MoneyFormSheet(record: item.record),
+                          ),
                         ),
                       if (settled.isNotEmpty)
                         ExpansionTile(
@@ -2956,6 +3023,10 @@ class _MoneyPersonScreenState extends ConsumerState<MoneyPersonScreen> {
                                     ? null
                                     : () => _settle(item),
                                 onExtend: () => _extend(item),
+                                onEdit: () => openFinanceSheet(
+                                  context,
+                                  MoneyFormSheet(record: item.record),
+                                ),
                               ),
                           ],
                         ),
@@ -3304,8 +3375,11 @@ class _PersonTimeline extends ConsumerWidget {
                             : event.payment!.notes)
                         ?.isNotEmpty ==
                     true)
-                  Text(
-                    (event.payment == null
+                  _MoneyNotePreview(
+                    key: ValueKey(
+                      'timeline-note:${event.detail.record.id}:${event.payment?.id ?? 0}',
+                    ),
+                    note: (event.payment == null
                         ? event.detail.record.notes
                         : event.payment!.notes)!,
                   ),
@@ -3565,12 +3639,98 @@ class _RepaymentCadence extends StatelessWidget {
   }
 }
 
+class _MoneyNotePreview extends StatefulWidget {
+  const _MoneyNotePreview({super.key, required this.note});
+
+  final String note;
+
+  @override
+  State<_MoneyNotePreview> createState() => _MoneyNotePreviewState();
+}
+
+class _MoneyNotePreviewState extends State<_MoneyNotePreview> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppTheme.homePaletteOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Semantics(
+        button: true,
+        label: _expanded ? 'Collapse note' : 'Read full note',
+        child: Material(
+          color: colors.surfaceAlt,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.sticky_note_2_outlined,
+                    size: 18,
+                    color: colors.text2,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Note',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: colors.text2,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          widget.note.trim(),
+                          maxLines: _expanded ? null : 2,
+                          overflow: _expanded
+                              ? TextOverflow.visible
+                              : TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: colors.text,
+                                fontSize: 13,
+                                height: 1.35,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 20,
+                    color: colors.text2,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PersonRecordRow extends StatelessWidget {
   const _PersonRecordRow({
     super.key,
     required this.detail,
     required this.onSettle,
     required this.onExtend,
+    required this.onEdit,
     this.settled = false,
   });
 
@@ -3578,6 +3738,7 @@ class _PersonRecordRow extends StatelessWidget {
   final bool settled;
   final VoidCallback? onSettle;
   final VoidCallback onExtend;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -3620,13 +3781,27 @@ class _PersonRecordRow extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: AmountText(
-                    detail.record.amountPaise,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: colors.text,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${detail.record.direction == MoneyDirection.given ? 'Lent' : 'Borrowed'} · ${formatDate(detail.record.recordDate)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.text2,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      AmountText(
+                        detail.record.amountPaise,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: colors.text,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Container(
@@ -3646,6 +3821,11 @@ class _PersonRecordRow extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Edit this record',
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 20),
                 ),
                 if (!settled)
                   PopupMenuButton<String>(
@@ -3696,13 +3876,6 @@ class _PersonRecordRow extends StatelessWidget {
             ],
             const SizedBox(height: 3),
             Text(
-              'Recorded ${formatDate(detail.record.recordDate)}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: _moneyMuted(context),
-                fontSize: 13,
-              ),
-            ),
-            Text(
               due == null
                   ? 'No due date'
                   : 'Due ${_moneyDatedDue(due, DateTime.now())}',
@@ -3721,14 +3894,9 @@ class _PersonRecordRow extends StatelessWidget {
               ),
             ),
             if (detail.record.notes?.trim().isNotEmpty == true)
-              Text(
-                detail.record.notes!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: _moneyMuted(context),
-                  fontSize: 13,
-                ),
+              _MoneyNotePreview(
+                key: ValueKey('record-note:${detail.record.id}'),
+                note: detail.record.notes!,
               ),
           ],
         ),
@@ -4318,6 +4486,11 @@ class _MoneyTimelineNode extends StatelessWidget {
   );
 }
 
+(String, String) _splitMoneyPersonLabel(String value) {
+  final match = RegExp(r'^(.*?) \(([^()]+)\)$').firstMatch(value);
+  return match == null ? (value, '') : (match.group(1)!, match.group(2)!);
+}
+
 class MoneyFormSheet extends ConsumerStatefulWidget {
   const MoneyFormSheet({
     super.key,
@@ -4325,6 +4498,7 @@ class MoneyFormSheet extends ConsumerStatefulWidget {
     this.initialAmount,
     this.initialDirection,
     this.initialPerson,
+    this.initialPersonTag,
     this.initialDueDate,
   });
 
@@ -4332,6 +4506,7 @@ class MoneyFormSheet extends ConsumerStatefulWidget {
   final String? initialAmount;
   final MoneyDirection? initialDirection;
   final String? initialPerson;
+  final String? initialPersonTag;
   final DateTime? initialDueDate;
 
   @override
@@ -4341,9 +4516,27 @@ class MoneyFormSheet extends ConsumerStatefulWidget {
 class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
   final _formKey = GlobalKey<FormState>();
   bool _submitting = false;
+  bool _checkingIdentity = false;
   int _step = 0;
+  late bool _personChosenFromExisting = widget.initialPerson != null;
+  late bool _showPersonLabel =
+      widget.record?.personTag?.isNotEmpty == true ||
+      widget.initialPersonTag?.isNotEmpty == true ||
+      _splitMoneyPersonLabel(
+        widget.record?.personName ?? widget.initialPerson ?? '',
+      ).$2.isNotEmpty;
   late final _person = TextEditingController(
-    text: widget.record?.personName ?? widget.initialPerson ?? '',
+    text: _splitMoneyPersonLabel(
+      widget.record?.personName ?? widget.initialPerson ?? '',
+    ).$1,
+  );
+  late final _personIdentifier = TextEditingController(
+    text:
+        widget.record?.personTag ??
+        widget.initialPersonTag ??
+        _splitMoneyPersonLabel(
+          widget.record?.personName ?? widget.initialPerson ?? '',
+        ).$2,
   );
   final _phone = TextEditingController();
   final _upiId = TextEditingController();
@@ -4372,10 +4565,54 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
     if (name != null) _loadPhoneFor(name);
   }
 
+  String get _savedPersonName => _person.text.trim();
+  String? get _personTag => _personIdentifier.text.trim().isEmpty
+      ? null
+      : _personIdentifier.text.trim();
+  String get _personSettingName =>
+      _moneyPersonSettingName(_savedPersonName, _personTag);
+  String get _personDisplayLabel =>
+      _personTag == null ? _savedPersonName : '$_savedPersonName · $_personTag';
+
+  String? _personNameError(String? value) {
+    final required = requiredText(value);
+    if (required != null) return required;
+    if (_savedPersonName.length > 90) return 'Name is too long';
+    return null;
+  }
+
+  String? _personTagError(String? value) {
+    if (!_showPersonLabel) return null;
+    if (value == null || value.trim().isEmpty) {
+      return 'Add a label to distinguish this person';
+    }
+    if (value.contains('(') || value.contains(')')) {
+      return 'Use a label without parentheses';
+    }
+    return null;
+  }
+
+  void _clearContactForPersonChange() {
+    _phone.clear();
+    _upiId.clear();
+    _phoneLoaded = false;
+    _upiLoaded = false;
+  }
+
   Future<void> _loadPhoneFor(String name) async {
-    final phone = await _savedMoneyPhone(ref.read(databaseProvider), name);
-    final upiId = await _savedMoneyUpi(ref.read(databaseProvider), name);
-    if (!mounted || _person.text.trim() != name.trim()) return;
+    final key = _personSettingName;
+    final db = ref.read(databaseProvider);
+    final legacyKey =
+        widget.record != null && widget.record!.personTag == null && key != name
+        ? name
+        : null;
+    final phone =
+        await _savedMoneyPhone(db, key) ??
+        (legacyKey == null ? null : await _savedMoneyPhone(db, legacyKey));
+    final upiId =
+        await _savedMoneyUpi(db, key) ??
+        (legacyKey == null ? null : await _savedMoneyUpi(db, legacyKey));
+    if (!mounted || _personSettingName != key) return;
     _phone.text = phone ?? '';
     _upiId.text = upiId ?? '';
     _phoneLoaded = true;
@@ -4385,6 +4622,7 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
   @override
   void dispose() {
     _person.dispose();
+    _personIdentifier.dispose();
     _phone.dispose();
     _upiId.dispose();
     _amount.dispose();
@@ -4579,17 +4817,70 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
                             hint: 'Select or enter person',
                             icon: Icons.person_outline,
                           ),
-                          validator: requiredText,
-                          onFieldSubmitted: _loadPhoneFor,
+                          validator: _personNameError,
+                          onChanged: (_) {
+                            _personChosenFromExisting = false;
+                            _clearContactForPersonChange();
+                          },
+                          onFieldSubmitted: (_) =>
+                              _loadPhoneFor(_personSettingName),
                         ),
                       ),
                       _RecentMoneyPeople(
                         selected: _person,
                         onSelected: (name) {
-                          setState(() => _person.text = name);
+                          final parts = _splitMoneyPersonLabel(name);
+                          setState(() {
+                            _clearContactForPersonChange();
+                            _person.text = parts.$1;
+                            _personIdentifier.text = parts.$2;
+                            _showPersonLabel = parts.$2.isNotEmpty;
+                            _personChosenFromExisting = true;
+                          });
                           _loadPhoneFor(name);
                         },
                       ),
+                      if (!_showPersonLabel)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                setState(() => _showPersonLabel = true),
+                            icon: const Icon(
+                              Icons.person_add_alt_1_outlined,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Different person with same name?',
+                            ),
+                          ),
+                        )
+                      else ...[
+                        const SizedBox(height: 12),
+                        FilledField(
+                          label: 'Person label',
+                          child: TextFormField(
+                            controller: _personIdentifier,
+                            maxLength: 24,
+                            textCapitalization: TextCapitalization.words,
+                            validator: _personTagError,
+                            onChanged: (_) {
+                              _clearContactForPersonChange();
+                              _loadPhoneFor(_personSettingName);
+                            },
+                            decoration: financeFieldDecoration(
+                              context,
+                              hint: 'e.g. Work or Family',
+                              icon: Icons.badge_outlined,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          'Use a different label for each person sharing this name.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: _moneyMuted(context)),
+                        ),
+                      ],
                     ],
                   ),
                   ListView(
@@ -4750,7 +5041,7 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${_direction == MoneyDirection.given ? 'Money lent to' : 'Money borrowed from'} ${_person.text.trim().isEmpty ? 'a person' : displayName(_person.text.trim())}',
+                        '${_direction == MoneyDirection.given ? 'Money lent to' : 'Money borrowed from'} ${_person.text.trim().isEmpty ? 'a person' : displayName(_personDisplayLabel)}',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: _moneyMuted(context),
                         ),
@@ -4854,7 +5145,8 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
 
   void _nextStep() {
     if (_step == 0) {
-      if (requiredText(_person.text) != null ||
+      if (_personNameError(_person.text) != null ||
+          _personTagError(_personIdentifier.text) != null ||
           _moneyAmountText(_amount.text) != null) {
         _formKey.currentState?.validate();
         return;
@@ -4889,9 +5181,10 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
     return matches.isEmpty ? null : matches.first.id;
   }
 
-  void _save() {
-    if (_submitting) return;
-    if (requiredText(_person.text) != null ||
+  Future<void> _save() async {
+    if (_submitting || _checkingIdentity) return;
+    if (_personNameError(_person.text) != null ||
+        _personTagError(_personIdentifier.text) != null ||
         _moneyAmountText(_amount.text) != null) {
       setState(() => _step = 0);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -4911,12 +5204,63 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
       return;
     }
     if (!_formKey.currentState!.validate()) return;
+    if (widget.record == null &&
+        _personTag == null &&
+        !_personChosenFromExisting) {
+      _checkingIdentity = true;
+      try {
+        final db = ref.read(databaseProvider);
+        final existing = await db.select(db.moneyRecords).get();
+        if (!mounted) return;
+        final wouldMerge = existing.any(
+          (record) =>
+              record.direction == _direction &&
+              record.personTag == null &&
+              record.personName.trim().toLowerCase() ==
+                  _savedPersonName.toLowerCase(),
+        );
+        if (wouldMerge) {
+          final samePerson = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Same person?'),
+              content: Text(
+                'A record for ${displayName(_savedPersonName)} already exists. '
+                'Are these records for the same person?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Different person'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Same person'),
+                ),
+              ],
+            ),
+          );
+          if (!mounted || samePerson == null) return;
+          if (!samePerson) {
+            setState(() {
+              _step = 0;
+              _showPersonLabel = true;
+            });
+            return;
+          }
+          _personChosenFromExisting = true;
+        }
+      } finally {
+        _checkingIdentity = false;
+      }
+    }
     try {
       final item = MoneyRecordsCompanion(
         id: widget.record == null
             ? const Value.absent()
             : Value(widget.record!.id),
-        personName: Value(_person.text.trim()),
+        personName: Value(_savedPersonName),
+        personTag: Value(_personTag),
         direction: Value(_direction),
         amountPaise: Value(parseRupeesToPaise(_amount.text)),
         recordDate: Value(_date),
@@ -4928,7 +5272,7 @@ class _MoneyFormSheetState extends ConsumerState<MoneyFormSheet> {
       );
       final repo = ref.read(financeRepositoryProvider);
       final db = ref.read(databaseProvider);
-      final personName = _person.text.trim();
+      final personName = _personSettingName;
       final phone = _phone.text.trim();
       final upiId = _upiId.text.trim();
       setState(() => _submitting = true);
@@ -5025,7 +5369,11 @@ class _RecentMoneyPeopleState extends ConsumerState<_RecentMoneyPeople> {
     final recent = [...records]
       ..sort((a, b) => b.record.updatedAt.compareTo(a.record.updatedAt));
     final people = recent
-        .map((item) => item.record.personName.trim())
+        .map(
+          (item) => item.record.personTag?.trim().isNotEmpty == true
+              ? '${item.record.personName.trim()} (${item.record.personTag!.trim()})'
+              : item.record.personName.trim(),
+        )
         .where((name) => name.isNotEmpty)
         .toSet()
         .take(6)

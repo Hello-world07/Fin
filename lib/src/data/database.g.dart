@@ -2162,6 +2162,18 @@ class $MoneyRecordsTable extends MoneyRecords
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _personTagMeta = const VerificationMeta(
+    'personTag',
+  );
+  @override
+  late final GeneratedColumn<String> personTag = GeneratedColumn<String>(
+    'person_tag',
+    aliasedName,
+    true,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 24),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<MoneyDirection, String>
   direction = GeneratedColumn<String>(
@@ -2264,6 +2276,7 @@ class $MoneyRecordsTable extends MoneyRecords
   List<GeneratedColumn> get $columns => [
     id,
     personName,
+    personTag,
     direction,
     amountPaise,
     recordDate,
@@ -2296,6 +2309,12 @@ class $MoneyRecordsTable extends MoneyRecords
       );
     } else if (isInserting) {
       context.missing(_personNameMeta);
+    }
+    if (data.containsKey('person_tag')) {
+      context.handle(
+        _personTagMeta,
+        personTag.isAcceptableOrUnknown(data['person_tag']!, _personTagMeta),
+      );
     }
     if (data.containsKey('amount_paise')) {
       context.handle(
@@ -2366,6 +2385,10 @@ class $MoneyRecordsTable extends MoneyRecords
         DriftSqlType.string,
         data['${effectivePrefix}person_name'],
       )!,
+      personTag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}person_tag'],
+      ),
       direction: $MoneyRecordsTable.$converterdirection.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -2425,6 +2448,7 @@ class $MoneyRecordsTable extends MoneyRecords
 class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
   final int id;
   final String personName;
+  final String? personTag;
   final MoneyDirection direction;
   final int amountPaise;
   final DateTime recordDate;
@@ -2437,6 +2461,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
   const MoneyRecord({
     required this.id,
     required this.personName,
+    this.personTag,
     required this.direction,
     required this.amountPaise,
     required this.recordDate,
@@ -2452,6 +2477,9 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['person_name'] = Variable<String>(personName);
+    if (!nullToAbsent || personTag != null) {
+      map['person_tag'] = Variable<String>(personTag);
+    }
     {
       map['direction'] = Variable<String>(
         $MoneyRecordsTable.$converterdirection.toSql(direction),
@@ -2482,6 +2510,9 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
     return MoneyRecordsCompanion(
       id: Value(id),
       personName: Value(personName),
+      personTag: personTag == null && nullToAbsent
+          ? const Value.absent()
+          : Value(personTag),
       direction: Value(direction),
       amountPaise: Value(amountPaise),
       recordDate: Value(recordDate),
@@ -2508,6 +2539,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
     return MoneyRecord(
       id: serializer.fromJson<int>(json['id']),
       personName: serializer.fromJson<String>(json['personName']),
+      personTag: serializer.fromJson<String?>(json['personTag']),
       direction: $MoneyRecordsTable.$converterdirection.fromJson(
         serializer.fromJson<String>(json['direction']),
       ),
@@ -2529,6 +2561,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'personName': serializer.toJson<String>(personName),
+      'personTag': serializer.toJson<String?>(personTag),
       'direction': serializer.toJson<String>(
         $MoneyRecordsTable.$converterdirection.toJson(direction),
       ),
@@ -2548,6 +2581,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
   MoneyRecord copyWith({
     int? id,
     String? personName,
+    Value<String?> personTag = const Value.absent(),
     MoneyDirection? direction,
     int? amountPaise,
     DateTime? recordDate,
@@ -2560,6 +2594,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
   }) => MoneyRecord(
     id: id ?? this.id,
     personName: personName ?? this.personName,
+    personTag: personTag.present ? personTag.value : this.personTag,
     direction: direction ?? this.direction,
     amountPaise: amountPaise ?? this.amountPaise,
     recordDate: recordDate ?? this.recordDate,
@@ -2578,6 +2613,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
       personName: data.personName.present
           ? data.personName.value
           : this.personName,
+      personTag: data.personTag.present ? data.personTag.value : this.personTag,
       direction: data.direction.present ? data.direction.value : this.direction,
       amountPaise: data.amountPaise.present
           ? data.amountPaise.value
@@ -2601,6 +2637,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
     return (StringBuffer('MoneyRecord(')
           ..write('id: $id, ')
           ..write('personName: $personName, ')
+          ..write('personTag: $personTag, ')
           ..write('direction: $direction, ')
           ..write('amountPaise: $amountPaise, ')
           ..write('recordDate: $recordDate, ')
@@ -2618,6 +2655,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
   int get hashCode => Object.hash(
     id,
     personName,
+    personTag,
     direction,
     amountPaise,
     recordDate,
@@ -2634,6 +2672,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
       (other is MoneyRecord &&
           other.id == this.id &&
           other.personName == this.personName &&
+          other.personTag == this.personTag &&
           other.direction == this.direction &&
           other.amountPaise == this.amountPaise &&
           other.recordDate == this.recordDate &&
@@ -2648,6 +2687,7 @@ class MoneyRecord extends DataClass implements Insertable<MoneyRecord> {
 class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
   final Value<int> id;
   final Value<String> personName;
+  final Value<String?> personTag;
   final Value<MoneyDirection> direction;
   final Value<int> amountPaise;
   final Value<DateTime> recordDate;
@@ -2660,6 +2700,7 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
   const MoneyRecordsCompanion({
     this.id = const Value.absent(),
     this.personName = const Value.absent(),
+    this.personTag = const Value.absent(),
     this.direction = const Value.absent(),
     this.amountPaise = const Value.absent(),
     this.recordDate = const Value.absent(),
@@ -2673,6 +2714,7 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
   MoneyRecordsCompanion.insert({
     this.id = const Value.absent(),
     required String personName,
+    this.personTag = const Value.absent(),
     required MoneyDirection direction,
     required int amountPaise,
     required DateTime recordDate,
@@ -2690,6 +2732,7 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
   static Insertable<MoneyRecord> custom({
     Expression<int>? id,
     Expression<String>? personName,
+    Expression<String>? personTag,
     Expression<String>? direction,
     Expression<int>? amountPaise,
     Expression<DateTime>? recordDate,
@@ -2703,6 +2746,7 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (personName != null) 'person_name': personName,
+      if (personTag != null) 'person_tag': personTag,
       if (direction != null) 'direction': direction,
       if (amountPaise != null) 'amount_paise': amountPaise,
       if (recordDate != null) 'record_date': recordDate,
@@ -2718,6 +2762,7 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
   MoneyRecordsCompanion copyWith({
     Value<int>? id,
     Value<String>? personName,
+    Value<String?>? personTag,
     Value<MoneyDirection>? direction,
     Value<int>? amountPaise,
     Value<DateTime>? recordDate,
@@ -2731,6 +2776,7 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
     return MoneyRecordsCompanion(
       id: id ?? this.id,
       personName: personName ?? this.personName,
+      personTag: personTag ?? this.personTag,
       direction: direction ?? this.direction,
       amountPaise: amountPaise ?? this.amountPaise,
       recordDate: recordDate ?? this.recordDate,
@@ -2751,6 +2797,9 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
     }
     if (personName.present) {
       map['person_name'] = Variable<String>(personName.value);
+    }
+    if (personTag.present) {
+      map['person_tag'] = Variable<String>(personTag.value);
     }
     if (direction.present) {
       map['direction'] = Variable<String>(
@@ -2791,6 +2840,7 @@ class MoneyRecordsCompanion extends UpdateCompanion<MoneyRecord> {
     return (StringBuffer('MoneyRecordsCompanion(')
           ..write('id: $id, ')
           ..write('personName: $personName, ')
+          ..write('personTag: $personTag, ')
           ..write('direction: $direction, ')
           ..write('amountPaise: $amountPaise, ')
           ..write('recordDate: $recordDate, ')
@@ -8357,6 +8407,7 @@ typedef $$MoneyRecordsTableCreateCompanionBuilder =
     MoneyRecordsCompanion Function({
       Value<int> id,
       required String personName,
+      Value<String?> personTag,
       required MoneyDirection direction,
       required int amountPaise,
       required DateTime recordDate,
@@ -8371,6 +8422,7 @@ typedef $$MoneyRecordsTableUpdateCompanionBuilder =
     MoneyRecordsCompanion Function({
       Value<int> id,
       Value<String> personName,
+      Value<String?> personTag,
       Value<MoneyDirection> direction,
       Value<int> amountPaise,
       Value<DateTime> recordDate,
@@ -8441,6 +8493,11 @@ class $$MoneyRecordsTableFilterComposer
 
   ColumnFilters<String> get personName => $composableBuilder(
     column: $table.personName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get personTag => $composableBuilder(
+    column: $table.personTag,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8554,6 +8611,11 @@ class $$MoneyRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get personTag => $composableBuilder(
+    column: $table.personTag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get direction => $composableBuilder(
     column: $table.direction,
     builder: (column) => ColumnOrderings(column),
@@ -8634,6 +8696,9 @@ class $$MoneyRecordsTableAnnotationComposer
     column: $table.personName,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get personTag =>
+      $composableBuilder(column: $table.personTag, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<MoneyDirection, String> get direction =>
       $composableBuilder(column: $table.direction, builder: (column) => column);
@@ -8745,6 +8810,7 @@ class $$MoneyRecordsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> personName = const Value.absent(),
+                Value<String?> personTag = const Value.absent(),
                 Value<MoneyDirection> direction = const Value.absent(),
                 Value<int> amountPaise = const Value.absent(),
                 Value<DateTime> recordDate = const Value.absent(),
@@ -8757,6 +8823,7 @@ class $$MoneyRecordsTableTableManager
               }) => MoneyRecordsCompanion(
                 id: id,
                 personName: personName,
+                personTag: personTag,
                 direction: direction,
                 amountPaise: amountPaise,
                 recordDate: recordDate,
@@ -8771,6 +8838,7 @@ class $$MoneyRecordsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String personName,
+                Value<String?> personTag = const Value.absent(),
                 required MoneyDirection direction,
                 required int amountPaise,
                 required DateTime recordDate,
@@ -8783,6 +8851,7 @@ class $$MoneyRecordsTableTableManager
               }) => MoneyRecordsCompanion.insert(
                 id: id,
                 personName: personName,
+                personTag: personTag,
                 direction: direction,
                 amountPaise: amountPaise,
                 recordDate: recordDate,

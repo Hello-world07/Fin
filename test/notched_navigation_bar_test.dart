@@ -1,8 +1,85 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:personal_finance/src/core/app_theme.dart';
 import 'package:personal_finance/src/shared/notched_navigation_bar.dart';
 
 void main() {
+  for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+    testWidgets(
+      'glass dock controls do not overlap at 320dp in ${theme.brightness}',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              extendBody: true,
+              bottomNavigationBar: NotchedNavigationBar(
+                selectedIndex: 0,
+                onSelected: _noop,
+                onAsk: () {},
+              ),
+            ),
+          ),
+        );
+        final controls = [
+          for (final label in [
+            'Home',
+            'EMIs',
+            'Money',
+            'Bills',
+            'Ask FinKeep',
+            'Add record',
+          ])
+            tester.getRect(find.byTooltip(label)),
+        ];
+        for (var index = 0; index < controls.length - 1; index++) {
+          expect(
+            controls[index].right,
+            lessThanOrEqualTo(controls[index + 1].left),
+          );
+          expect(controls[index].width, greaterThanOrEqualTo(44));
+        }
+        expect(controls.last.right, lessThanOrEqualTo(320));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('dock remains usable at 200% text scale', (tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            extendBody: true,
+            bottomNavigationBar: NotchedNavigationBar(
+              selectedIndex: selected,
+              onSelected: (value) => setState(() => selected = value),
+              onAsk: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Money'));
+    await tester.pumpAndSettle();
+    expect(selected, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('dock clearance stays stable while visibility changes', (
     tester,
   ) async {
