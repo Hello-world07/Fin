@@ -290,6 +290,14 @@ class LocalBackupService {
         tables.putIfAbsent(table, () => <Map<String, dynamic>>[]);
       }
     }
+    if (document.schemaVersion < 9) {
+      final oldMoneyRecords = tables['money_records'];
+      if (oldMoneyRecords is List) {
+        for (final row in oldMoneyRecords.whereType<Map<String, dynamic>>()) {
+          row.putIfAbsent('person_tag', () => null);
+        }
+      }
+    }
     if (tables.keys.toSet().difference(_insertOrder.toSet()).isNotEmpty ||
         tables.length != _insertOrder.length) {
       throw const FormatException('The backup is missing or has unknown data.');
@@ -305,11 +313,25 @@ class LocalBackupService {
       if (sourceRows is! List) {
         throw FormatException('Invalid data in $table.');
       }
-      for (final sourceRow in sourceRows) {
-        if (sourceRow is! Map<String, dynamic> ||
-            sourceRow.keys.toSet().difference(columns[table]!).isNotEmpty ||
-            columns[table]!.difference(sourceRow.keys.toSet()).isNotEmpty) {
-          throw FormatException('Invalid row in $table.');
+      for (var index = 0; index < sourceRows.length; index++) {
+        final sourceRow = sourceRows[index];
+        if (sourceRow is! Map<String, dynamic>) {
+          throw FormatException(
+            'Invalid row ${index + 1} in $table (expected an object).',
+          );
+        }
+        final missing =
+            columns[table]!.difference(sourceRow.keys.toSet()).toList()..sort();
+        final unknown =
+            sourceRow.keys.toSet().difference(columns[table]!).toList()..sort();
+        if (missing.isNotEmpty || unknown.isNotEmpty) {
+          final details = [
+            if (missing.isNotEmpty) 'missing fields: ${missing.join(', ')}',
+            if (unknown.isNotEmpty) 'unknown fields: ${unknown.join(', ')}',
+          ];
+          throw FormatException(
+            'Invalid row ${index + 1} in $table (${details.join('; ')}).',
+          );
         }
         if (table == 'settings' &&
             ((sourceRow['key'] as String).startsWith('privacy.appLock.') ||
@@ -327,7 +349,18 @@ class LocalBackupService {
               value is! num &&
               value is! bool,
         )) {
-          throw FormatException('Unsupported value in $table.');
+          final field = sourceRow.entries
+              .firstWhere(
+                (entry) =>
+                    entry.value != null &&
+                    entry.value is! String &&
+                    entry.value is! num &&
+                    entry.value is! bool,
+              )
+              .key;
+          throw FormatException(
+            'Unsupported value in $table row ${index + 1}, field $field.',
+          );
         }
       }
     }
@@ -378,61 +411,195 @@ class LocalBackupService {
     final emis = rows('emis');
     uniqueIds(emis, 'emis');
     final emiById = {for (final row in emis) number(row, 'id'): row};
-    for (final row in emis) {
-      if (number(row, 'principal_paise') <= 0 ||
-          number(row, 'emi_amount_paise') <= 0 ||
-          number(row, 'tenure_months') <= 0 ||
-          number(row, 'initial_paid_installments') < 0 ||
-          number(row, 'initial_paid_installments') >
-              number(row, 'tenure_months') ||
-          number(row, 'fees_paise') < 0 ||
-          !{0, 1}.contains(number(row, 'contractual_emi')) ||
-          !validEnum(row['interest_method'], EmiInterestMethod.values) ||
-          !validEnum(row['interest_period'], EmiRatePeriod.values) ||
-          !const {
-            'Loan',
-            'Phone/Product',
-            'Credit Card',
-          }.contains(row['type']) ||
-          !validEnum(row['frequency'], PaymentFrequency.values) ||
-          !validEnum(row['status'], EmiStatus.values) ||
-          (row['payment_method_id'] != null &&
-              !methodIds.contains(number(row, 'payment_method_id')))) {
-        throw const FormatException('Invalid EMI data in backup.');
+    const emiTypes = {'Loan', 'Phone/Product', 'Credit Card'};
+    for (var index = 0; index < emis.length; index++) {
+      final row = emis[index];
+      int emiNumber(String field) {
+        try {
+          return number(row, field);
+        } on FormatException {
+          throw FormatException(
+            'Invalid emis row ${index + 1}, field $field (expected a whole number).',
+          );
+        }
       }
-      dateValue(row, 'start_date');
-      dateValue(row, 'next_due_date');
-      dateValue(row, 'created_at');
-      dateValue(row, 'updated_at');
+
+      void requireField(bool valid, String field, String reason) {
+        if (!valid) {
+          throw FormatException(
+            'Invalid emis row ${index + 1}, field $field ($reason).',
+          );
+        }
+      }
+
+      requireField(
+        emiNumber('principal_paise') > 0,
+        'principal_paise',
+        'must be positive',
+      );
+      requireField(
+        emiNumber('emi_amount_paise') > 0,
+        'emi_amount_paise',
+        'must be positive',
+      );
+      final tenure = emiNumber('tenure_months');
+      requireField(tenure > 0, 'tenure_months', 'must be positive');
+      final initialPaid = emiNumber('initial_paid_installments');
+      requireField(
+        initialPaid >= 0 && initialPaid <= tenure,
+        'initial_paid_installments',
+        'outside the installment count',
+      );
+      requireField(
+        emiNumber('fees_paise') >= 0,
+        'fees_paise',
+        'cannot be negative',
+      );
+      requireField(
+        {0, 1}.contains(emiNumber('contractual_emi')),
+        'contractual_emi',
+        'expected a boolean',
+      );
+      requireField(
+        validEnum(row['interest_method'], EmiInterestMethod.values),
+        'interest_method',
+        'unknown value',
+      );
+      requireField(
+        validEnum(row['interest_period'], EmiRatePeriod.values),
+        'interest_period',
+        'unknown value',
+      );
+      final type = row['type'];
+      requireField(
+        type is String &&
+            (emiTypes.contains(type) ||
+                (isFriendRepaymentType(type) &&
+                    emiTypes.contains(friendRepaymentSubtype(type)))),
+        'type',
+        'unknown value',
+      );
+      requireField(
+        validEnum(row['frequency'], PaymentFrequency.values),
+        'frequency',
+        'unknown value',
+      );
+      requireField(
+        validEnum(row['status'], EmiStatus.values),
+        'status',
+        'unknown value',
+      );
+      requireField(
+        row['payment_method_id'] == null ||
+            methodIds.contains(emiNumber('payment_method_id')),
+        'payment_method_id',
+        'unknown payment method',
+      );
+      for (final field in const [
+        'start_date',
+        'next_due_date',
+        'created_at',
+        'updated_at',
+      ]) {
+        try {
+          dateValue(row, field);
+        } on FormatException {
+          throw FormatException(
+            'Invalid emis row ${index + 1}, field $field (expected a stored date).',
+          );
+        }
+      }
       final rate = row['interest_rate'];
-      if (rate != null && (rate is! num || !rate.isFinite || rate < 0)) {
-        throw const FormatException('Invalid EMI interest rate in backup.');
-      }
+      requireField(
+        rate == null || (rate is num && rate.isFinite && rate >= 0),
+        'interest_rate',
+        'expected a nonnegative number',
+      );
       final price = row['product_price_paise'];
       final downPayment = row['down_payment_paise'];
-      if ((price != null && number(row, 'product_price_paise') <= 0) ||
-          (downPayment != null && number(row, 'down_payment_paise') < 0) ||
-          (price != null &&
-              downPayment != null &&
-              number(row, 'down_payment_paise') >=
-                  number(row, 'product_price_paise'))) {
-        throw const FormatException('Invalid product EMI amounts in backup.');
+      if (price != null) {
+        requireField(
+          emiNumber('product_price_paise') > 0,
+          'product_price_paise',
+          'must be positive',
+        );
+      }
+      if (downPayment != null) {
+        requireField(
+          emiNumber('down_payment_paise') >= 0,
+          'down_payment_paise',
+          'cannot be negative',
+        );
+      }
+      if (price != null && downPayment != null) {
+        requireField(
+          emiNumber('down_payment_paise') < emiNumber('product_price_paise'),
+          'down_payment_paise',
+          'must be less than product price',
+        );
       }
     }
     final emiPayments = rows('emi_payments');
     uniqueIds(emiPayments, 'emi_payments');
-    final paidInstallments = <String>{};
-    for (final row in emiPayments) {
-      final emi = emiById[number(row, 'emi_id')];
-      final installment = number(row, 'installment_number');
-      if (emi == null ||
-          number(row, 'amount_paise') <= 0 ||
-          installment < 1 ||
-          installment > number(emi, 'tenure_months') ||
-          !paidInstallments.add('${row['emi_id']}:$installment')) {
-        throw const FormatException('Invalid EMI payment history in backup.');
+    final paidByInstallment = <String, int>{};
+    for (var index = 0; index < emiPayments.length; index++) {
+      final row = emiPayments[index];
+      int paymentNumber(String field) {
+        try {
+          return number(row, field);
+        } on FormatException {
+          throw FormatException(
+            'Invalid emi_payments row ${index + 1}, field $field (expected a whole number).',
+          );
+        }
       }
-      dateValue(row, 'paid_on');
+
+      final emi = emiById[paymentNumber('emi_id')];
+      if (emi == null) {
+        throw FormatException(
+          'Invalid emi_payments row ${index + 1}, field emi_id (unknown EMI).',
+        );
+      }
+      final installment = paymentNumber('installment_number');
+      if (installment < 1 || installment > number(emi, 'tenure_months')) {
+        throw FormatException(
+          'Invalid emi_payments row ${index + 1}, field installment_number (outside the EMI tenure).',
+        );
+      }
+      final amount = paymentNumber('amount_paise');
+      if (amount <= 0) {
+        throw FormatException(
+          'Invalid emi_payments row ${index + 1}, field amount_paise (must be positive).',
+        );
+      }
+      final tenure = number(emi, 'tenure_months');
+      final regularAmount = number(emi, 'emi_amount_paise');
+      final total =
+          (emi['interest_rate'] == null || emi['interest_rate'] == 0) &&
+              number(emi, 'contractual_emi') == 0
+          ? number(emi, 'principal_paise')
+          : regularAmount * tenure;
+      final installmentAmount = installment == tenure
+          ? (total - regularAmount * (tenure - 1)).clamp(0, total)
+          : regularAmount;
+      final key = '${row['emi_id']}:$installment';
+      final paid = paidByInstallment.update(
+        key,
+        (sum) => sum + amount,
+        ifAbsent: () => amount,
+      );
+      if (paid > installmentAmount) {
+        throw FormatException(
+          'Invalid emi_payments row ${index + 1}, field amount_paise (payments exceed the installment).',
+        );
+      }
+      try {
+        dateValue(row, 'paid_on');
+      } on FormatException {
+        throw FormatException(
+          'Invalid emi_payments row ${index + 1}, field paid_on (expected a stored date).',
+        );
+      }
     }
 
     final money = rows('money_records');
