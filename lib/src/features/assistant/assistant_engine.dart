@@ -998,20 +998,20 @@ class LocalAssistantEngine implements AssistantEngine, AssistantActionEngine {
     switch (match.intent) {
       case AssistantIntent.greeting:
         return AssistantReply(
-          'Welcome to FinKeep! I can help you track your EMIs, money given or borrowed and subscriptions, answer questions about your finances, do quick maths, and suggest ways to save.',
+          'Welcome to Fynara! I can help you track your EMIs, money given or borrowed and subscriptions, answer questions about your finances, do quick maths, and suggest ways to save.',
           suggestions: _dataSuggestions(facts),
         );
       case AssistantIntent.thanks:
         return const AssistantReply(
-          'You’re welcome! Ask FinKeep whenever you need a quick view of your money.',
+          'You’re welcome! Ask Fynara whenever you need a quick view of your money.',
         );
       case AssistantIntent.bye:
         return const AssistantReply(
-          'See you soon. FinKeep will be here when you need it.',
+          'See you soon. Fynara will be here when you need it.',
         );
       case AssistantIntent.identity:
         return const AssistantReply(
-          'I’m Ask FinKeep, your offline finance assistant. I use only the records on this phone to answer questions, calculate and open forms for you to review.',
+          'I’m Ask Fynara, your offline finance assistant. I use only the records on this phone to answer questions, calculate and open forms for you to review.',
         );
       case AssistantIntent.help:
         return const AssistantReply(
@@ -1516,8 +1516,8 @@ class LocalAssistantEngine implements AssistantEngine, AssistantActionEngine {
         )..sort((a, b) => b.amountPaise.compareTo(a.amountPaise));
         return AssistantReply(
           candidates.isEmpty
-              ? 'No upcoming outgoing payments are tracked. FinKeep does not track general spending here.'
-              : '${candidates.first.label} is your largest tracked payment at ${formatMoney(candidates.first.amountPaise)} on ${formatDate(candidates.first.dueDate)}. FinKeep does not track general spending here.',
+              ? 'No upcoming outgoing payments are tracked. Fynara does not track general spending here.'
+              : '${candidates.first.label} is your largest tracked payment at ${formatMoney(candidates.first.amountPaise)} on ${formatDate(candidates.first.dueDate)}. Fynara does not track general spending here.',
           actions: candidates.isEmpty
               ? const []
               : [
@@ -2218,7 +2218,7 @@ class LocalAssistantEngine implements AssistantEngine, AssistantActionEngine {
         );
         await repository.scheduleAssistantReminder(
           id: reminderId,
-          title: 'FinKeep reminder',
+          title: 'Fynara reminder',
           body: mutation.entityType == AssistantEntityType.subscription
               ? '${mutation.entityName} renews soon.'
               : 'Follow up about ${mutation.entityName}.',
@@ -2395,7 +2395,7 @@ class LocalAssistantEngine implements AssistantEngine, AssistantActionEngine {
         final id = await repository.addRepayment(
           mutation.entityId,
           mutation.amountPaise!,
-          'Recorded through Ask FinKeep',
+          'Recorded through Ask Fynara',
           DateTime.now(),
         );
         return _successReply(
@@ -2760,7 +2760,7 @@ AssistantReply _analyzePortfolio(FinanceFacts facts) {
     );
   }
   for (final fallback in [
-    'Review upcoming due dates in FinKeep this month.',
+    'Review upcoming due dates in Fynara this month.',
     'Add due dates when you record money given or borrowed.',
     'Check your recurring commitments before adding a new one.',
   ]) {
@@ -2800,7 +2800,7 @@ AssistantReply _analyzePortfolio(FinanceFacts facts) {
     );
   }
   return AssistantReply(
-    'FinKeep portfolio review (${formatDate(dateOnly(facts.now))}).\n${suggestions.take(5).join('\n')}\nBased only on data on this phone. Not financial advice.',
+    'Fynara portfolio review (${formatDate(dateOnly(facts.now))}).\n${suggestions.take(5).join('\n')}\nBased only on data on this phone. Not financial advice.',
     rows: [
       AssistantRow(
         'EMI share of monthly outflow',

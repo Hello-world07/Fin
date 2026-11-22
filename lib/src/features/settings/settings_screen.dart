@@ -214,7 +214,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsRow(
             icon: Icons.lock_outline,
             title: 'App lock',
-            subtitle: lock.enabled ? 'PIN required to open FinKeep' : 'Off',
+            subtitle: lock.enabled ? 'PIN required to open Fynara' : 'Off',
             trailing: Switch.adaptive(
               value: lock.enabled,
               onChanged: _busy ? null : _toggleLock,
@@ -224,7 +224,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             SettingsRow(
               icon: Icons.timer_outlined,
               title: 'Auto-lock delay',
-              subtitle: 'After leaving FinKeep',
+              subtitle: 'After leaving Fynara',
               trailing: PopupMenuButton<AutoLockDelay>(
                 tooltip: 'Auto-lock delay',
                 initialValue: lock.delay,
@@ -292,7 +292,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SettingsRow(
             icon: Icons.visibility_off_outlined,
             title: 'Privacy mode',
-            subtitle: 'Hide amounts throughout FinKeep',
+            subtitle: 'Hide amounts throughout Fynara',
             trailing: Switch.adaptive(
               value: privacy.enabled,
               onChanged: (value) => ref
@@ -528,7 +528,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SettingsSectionHeader('About'),
           SettingsRow(
             icon: Icons.info_outline,
-            title: 'FinKeep',
+            title: 'Fynara',
             subtitle: 'Local-first personal finance',
             onTap: _showAbout,
           ),
@@ -625,7 +625,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (enabled) {
       final ok = await AppLockSession.instance.keepUnlocked(
         () => LocalAuthentication().authenticate(
-          localizedReason: 'Confirm biometric unlock for FinKeep',
+          localizedReason: 'Confirm biometric unlock for Fynara',
           biometricOnly: true,
         ),
       );
@@ -787,7 +787,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!mounted) return;
     showAboutDialog(
       context: context,
-      applicationName: 'FinKeep',
+      applicationName: 'Fynara',
       applicationVersion: '${info.version}+${info.buildNumber}',
     );
   }

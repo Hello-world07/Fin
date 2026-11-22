@@ -15,6 +15,7 @@ import '../features/emis/emis_screen.dart';
 import '../features/emis/emi_entry_flow.dart';
 import '../features/emis/emi_overview_screen.dart';
 import '../features/money/money_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/subscriptions/subscriptions_screen.dart';
 import 'calculator_sheet.dart';
 import 'forms.dart';
@@ -78,6 +79,7 @@ enum _MenuAction {
   friendEmi,
   subscription,
   calculator,
+  settings,
   markEmiPaid,
   editEmi,
   deleteEmi,
@@ -91,122 +93,133 @@ enum _MenuAction {
 
 typedef _MenuItem = ({_MenuAction action, String label, IconData icon});
 
-List<_MenuItem> _menuFor(int tab) => switch (tab) {
-  1 => [
-    (
-      action: _MenuAction.personalEmi,
-      label: 'My personal loan or credit card',
-      icon: Icons.account_balance_outlined,
-    ),
-    (
-      action: _MenuAction.friendEmi,
-      label: 'Money I gave to someone',
-      icon: Icons.person_outline_rounded,
-    ),
-    (
-      action: _MenuAction.markEmiPaid,
-      label: 'Mark installment paid',
-      icon: Icons.check_circle_outline,
-    ),
-    (action: _MenuAction.editEmi, label: 'Edit EMI', icon: Icons.edit_outlined),
-    (
-      action: _MenuAction.deleteEmi,
-      label: 'Delete EMI',
-      icon: Icons.delete_outline,
-    ),
-    (
-      action: _MenuAction.calculator,
-      label: 'Calculator',
-      icon: Icons.calculate_outlined,
-    ),
-  ],
-  2 => [
-    (
-      action: _MenuAction.moneyLent,
-      label: 'Lend money',
-      icon: Icons.call_made_outlined,
-    ),
-    (
-      action: _MenuAction.moneyBorrowed,
-      label: 'Borrow money',
-      icon: Icons.call_received_outlined,
-    ),
-    (
-      action: _MenuAction.repayment,
-      label: 'Record repayment',
-      icon: Icons.payments_outlined,
-    ),
-    (
-      action: _MenuAction.editMoney,
-      label: 'Edit record',
-      icon: Icons.edit_outlined,
-    ),
-    (
-      action: _MenuAction.deleteMoney,
-      label: 'Delete record',
-      icon: Icons.delete_outline,
-    ),
-    (
-      action: _MenuAction.calculator,
-      label: 'Calculator',
-      icon: Icons.calculate_outlined,
-    ),
-  ],
-  3 => [
-    (
-      action: _MenuAction.subscription,
-      label: 'Add subscription',
-      icon: Icons.add_circle_outline,
-    ),
-    (
-      action: _MenuAction.pauseSubscription,
-      label: 'Pause or resume',
-      icon: Icons.pause_circle_outline,
-    ),
-    (
-      action: _MenuAction.editSubscription,
-      label: 'Edit subscription',
-      icon: Icons.edit_outlined,
-    ),
-    (
-      action: _MenuAction.deleteSubscription,
-      label: 'Delete subscription',
-      icon: Icons.delete_outline,
-    ),
-    (
-      action: _MenuAction.calculator,
-      label: 'Calculator',
-      icon: Icons.calculate_outlined,
-    ),
-  ],
-  _ => [
-    (
-      action: _MenuAction.moneyLent,
-      label: 'Money lent',
-      icon: Icons.call_made_outlined,
-    ),
-    (
-      action: _MenuAction.moneyBorrowed,
-      label: 'Money borrowed',
-      icon: Icons.call_received_outlined,
-    ),
-    (
-      action: _MenuAction.emi,
-      label: 'Add EMI',
-      icon: Icons.account_balance_outlined,
-    ),
-    (
-      action: _MenuAction.subscription,
-      label: 'Add subscription',
-      icon: Icons.autorenew_outlined,
-    ),
-    (
-      action: _MenuAction.calculator,
-      label: 'EMI calculator',
-      icon: Icons.calculate_outlined,
-    ),
-  ],
-};
+List<_MenuItem> _menuFor(int tab) => [
+  ...switch (tab) {
+    1 => [
+      (
+        action: _MenuAction.personalEmi,
+        label: 'My personal loan or credit card',
+        icon: Icons.account_balance_outlined,
+      ),
+      (
+        action: _MenuAction.friendEmi,
+        label: 'Money I gave to someone',
+        icon: Icons.person_outline_rounded,
+      ),
+      (
+        action: _MenuAction.markEmiPaid,
+        label: 'Mark installment paid',
+        icon: Icons.check_circle_outline,
+      ),
+      (
+        action: _MenuAction.editEmi,
+        label: 'Edit EMI',
+        icon: Icons.edit_outlined,
+      ),
+      (
+        action: _MenuAction.deleteEmi,
+        label: 'Delete EMI',
+        icon: Icons.delete_outline,
+      ),
+      (
+        action: _MenuAction.calculator,
+        label: 'Calculator',
+        icon: Icons.calculate_outlined,
+      ),
+    ],
+    2 => [
+      (
+        action: _MenuAction.moneyLent,
+        label: 'Lend money',
+        icon: Icons.call_made_outlined,
+      ),
+      (
+        action: _MenuAction.moneyBorrowed,
+        label: 'Borrow money',
+        icon: Icons.call_received_outlined,
+      ),
+      (
+        action: _MenuAction.repayment,
+        label: 'Record repayment',
+        icon: Icons.payments_outlined,
+      ),
+      (
+        action: _MenuAction.editMoney,
+        label: 'Edit record',
+        icon: Icons.edit_outlined,
+      ),
+      (
+        action: _MenuAction.deleteMoney,
+        label: 'Delete record',
+        icon: Icons.delete_outline,
+      ),
+      (
+        action: _MenuAction.calculator,
+        label: 'Calculator',
+        icon: Icons.calculate_outlined,
+      ),
+    ],
+    3 => [
+      (
+        action: _MenuAction.subscription,
+        label: 'Add subscription',
+        icon: Icons.add_circle_outline,
+      ),
+      (
+        action: _MenuAction.pauseSubscription,
+        label: 'Pause or resume',
+        icon: Icons.pause_circle_outline,
+      ),
+      (
+        action: _MenuAction.editSubscription,
+        label: 'Edit subscription',
+        icon: Icons.edit_outlined,
+      ),
+      (
+        action: _MenuAction.deleteSubscription,
+        label: 'Delete subscription',
+        icon: Icons.delete_outline,
+      ),
+      (
+        action: _MenuAction.calculator,
+        label: 'Calculator',
+        icon: Icons.calculate_outlined,
+      ),
+    ],
+    _ => [
+      (
+        action: _MenuAction.moneyLent,
+        label: 'Money lent',
+        icon: Icons.call_made_outlined,
+      ),
+      (
+        action: _MenuAction.moneyBorrowed,
+        label: 'Money borrowed',
+        icon: Icons.call_received_outlined,
+      ),
+      (
+        action: _MenuAction.emi,
+        label: 'Add EMI',
+        icon: Icons.account_balance_outlined,
+      ),
+      (
+        action: _MenuAction.subscription,
+        label: 'Add subscription',
+        icon: Icons.autorenew_outlined,
+      ),
+      (
+        action: _MenuAction.calculator,
+        label: 'EMI calculator',
+        icon: Icons.calculate_outlined,
+      ),
+    ],
+  },
+  (
+    action: _MenuAction.settings,
+    label: 'Settings',
+    icon: Icons.settings_outlined,
+  ),
+];
 
 Future<void> showAddMenu(BuildContext context, {int tabIndex = 0}) async {
   final items = _menuFor(tabIndex);
@@ -232,7 +245,7 @@ Future<void> showAddMenu(BuildContext context, {int tabIndex = 0}) async {
                     1 => 'EMIs & Loans',
                     2 => 'Money',
                     3 => 'Subscriptions',
-                    _ => 'Add to FinKeep',
+                    _ => 'Add to Fynara',
                   },
                   style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
                     color: palette.text,
@@ -336,7 +349,7 @@ Future<void> showAddMenu(BuildContext context, {int tabIndex = 0}) async {
 }
 
 String _addMenuGroup(_MenuAction action) => switch (action) {
-  _MenuAction.calculator => 'Tools',
+  _MenuAction.calculator || _MenuAction.settings => 'Tools',
   _MenuAction.markEmiPaid ||
   _MenuAction.editEmi ||
   _MenuAction.deleteEmi ||
@@ -357,6 +370,7 @@ String _addMenuDescription(_MenuAction action) => switch (action) {
   _MenuAction.moneyBorrowed => 'Track money you owe',
   _MenuAction.subscription => 'Track a recurring payment',
   _MenuAction.calculator => 'Estimate payments and totals',
+  _MenuAction.settings => 'Preferences, privacy and backup',
   _MenuAction.markEmiPaid || _MenuAction.repayment => 'Record a payment',
   _MenuAction.editEmi ||
   _MenuAction.editMoney ||
@@ -629,6 +643,8 @@ Future<void> _runMenuAction(BuildContext context, _MenuAction action) async {
         openFinanceSheet(context, const SubscriptionFormSheet());
       case _MenuAction.calculator:
         _openMenuCalculator(context);
+      case _MenuAction.settings:
+        openSettings(context);
       case _MenuAction.markEmiPaid ||
           _MenuAction.editEmi ||
           _MenuAction.deleteEmi:
@@ -879,7 +895,7 @@ class NotchedNavigationBar extends StatelessWidget {
                 ),
                 child: Stack(
                   children: [
-                    if (!highContrast)
+                    if (!highContrast && !dark)
                       Positioned.fill(
                         child: IgnorePointer(
                           child: CustomPaint(
@@ -938,13 +954,13 @@ class NotchedNavigationBar extends StatelessWidget {
                                         ),
                                         borderRadius: BorderRadius.circular(24),
                                         border: Border.all(
-                                          color:
-                                              (dark
-                                                      ? tokens.text
-                                                      : tokens.surface)
-                                                  .withValues(
-                                                    alpha: dark ? .20 : .82,
-                                                  ),
+                                          color: dark
+                                              ? tokens.line.withValues(
+                                                  alpha: .55,
+                                                )
+                                              : tokens.surface.withValues(
+                                                  alpha: .82,
+                                                ),
                                         ),
                                         boxShadow: highContrast
                                             ? null
@@ -982,7 +998,7 @@ class NotchedNavigationBar extends StatelessWidget {
                         Container(width: 1, height: 28, color: tokens.line),
                         const SizedBox(width: 4),
                         _DockActionButton(
-                          label: 'Ask FinKeep',
+                          label: 'Ask Fynara',
                           size: 44,
                           icon: Icons.auto_awesome_outlined,
                           fill: tokens.surfaceAlt,

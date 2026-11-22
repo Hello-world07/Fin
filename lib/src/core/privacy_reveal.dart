@@ -138,7 +138,7 @@ class _PrivacyUnlockSheetState extends State<_PrivacyUnlockSheet> {
     try {
       final allowed = await AppLockSession.instance.keepUnlocked(
         () => _auth.authenticate(
-          localizedReason: 'Reveal FinKeep amounts',
+          localizedReason: 'Reveal Fynara amounts',
           biometricOnly: true,
         ),
       );

@@ -265,7 +265,7 @@ class _UpiPaymentDialogState extends State<_UpiPaymentDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Choose a UPI app to send money. FinKeep will not mark this record paid automatically.',
+            'Choose a UPI app to send money. Fynara will not mark this record paid automatically.',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: _moneyMuted(context)),

@@ -16,7 +16,7 @@ class AssistantAnswerStyle {
       'Here is the current picture.',
       'Looking at your records now.',
       'From the figures saved on this phone.',
-      'Here is what FinKeep has tracked.',
+      'Here is what Fynara has tracked.',
     ];
     final last = _lastTemplate[intent] ?? -1;
     final index =

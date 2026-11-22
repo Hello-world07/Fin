@@ -134,7 +134,7 @@ class _EmisScreenState extends ConsumerState<EmisScreen> {
                     ),
                   ),
                   Text(
-                    'Due ${formatDate(installment.dueDate)}. This records a payment in FinKeep; it does not transfer money.',
+                    'Due ${formatDate(installment.dueDate)}. This records a payment in Fynara; it does not transfer money.',
                   ),
                 ],
               ),
@@ -4893,7 +4893,7 @@ class _EmiDetailScreenState extends ConsumerState<EmiDetailScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Mark paid early?'),
         content: Text(
-          '${formatMoney(detail.amountForInstallment(installment.number))} due ${formatDate(installment.dueDate)}. This records a payment in FinKeep; it does not transfer money.',
+          '${formatMoney(detail.amountForInstallment(installment.number))} due ${formatDate(installment.dueDate)}. This records a payment in Fynara; it does not transfer money.',
         ),
         actions: [
           TextButton(

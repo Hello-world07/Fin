@@ -97,7 +97,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
       ),
       (
         Icons.auto_awesome_outlined,
-        'Ask FinKeep',
+        'Ask Fynara',
         [
           'Ask about your money',
           'Do quick maths',

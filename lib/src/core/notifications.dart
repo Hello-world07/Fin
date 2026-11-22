@@ -81,7 +81,7 @@ class LocalReminderService {
           AndroidNotificationChannel(
             id,
             name,
-            description: 'FinKeep local $name reminders',
+            description: 'Fynara local $name reminders',
             importance: Importance.high,
           ),
         );
@@ -238,7 +238,7 @@ class LocalReminderService {
     await initialize();
     await _plugin.show(
       id: 1999999998,
-      title: 'FinKeep test reminder',
+      title: 'Fynara test reminder',
       body: 'Local reminders are ready on this phone.',
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
@@ -263,7 +263,7 @@ class LocalReminderService {
           1600000000 +
           (link.entityId * 31 + tomorrow.day + link.type.index) % 300000000,
       title: '$name reminder',
-      body: 'A payment is due. Open FinKeep for details.',
+      body: 'A payment is due. Open Fynara for details.',
       when: tomorrow,
       type: link.type,
       payload: payload,

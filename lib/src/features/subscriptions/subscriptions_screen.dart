@@ -181,9 +181,9 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                   ),
                 ];
                 if (radar.isNotEmpty) {
-                  builders.add((_) => const SizedBox(height: 28));
-                  builders.add((_) => const _ListHeading('Next 30 days'));
-                  builders.add((_) => const SizedBox(height: 12));
+                  builders.add((_) => const SizedBox(height: 22));
+                  builders.add((_) => const _ListHeading('Upcoming renewals'));
+                  builders.add((_) => const SizedBox(height: 10));
                   builders.add(
                     (_) => _RenewalRadar(
                       events: radar,
@@ -213,7 +213,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       builders.add(
                         (_) => Padding(
                           key: ValueKey('subscription:${item.id}'),
-                          padding: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.only(bottom: 6),
                           child: _SubscriptionRow(
                             item: item,
                             due: due(item),
@@ -226,7 +226,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                   }
                 }
 
-                builders.add((_) => const SizedBox(height: 28));
+                builders.add((_) => const SizedBox(height: 22));
                 builders.add((_) => _ListHeading('Active (${active.length})'));
                 if (active.isEmpty) {
                   builders.add(
@@ -339,57 +339,61 @@ class _RenewalRadar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxAmount = events.fold<int>(
-      1,
-      (max, event) => event.$1.amountPaise > max ? event.$1.amountPaise : max,
-    );
+    final palette = AppTheme.homePaletteOf(context);
     return SizedBox(
-      height: 94,
+      height: 100,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: events.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 4),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final (item, date) = events[index];
           final color = _categoryColor(context, item.category);
-          final diameter = 10 + 14 * item.amountPaise / maxAmount;
           return InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(16),
             onTap: () => onOpen(item),
-            child: SizedBox(
-              width: 82,
+            child: Container(
+              width: 140,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: palette.surfaceAlt,
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${date.day} ${_monthLabel(date)}',
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 26,
-                    child: Center(
-                      child: Container(
-                        width: diameter,
-                        height: diameter,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
+                  Row(
+                    children: [
+                      Icon(Icons.event_outlined, size: 14, color: color),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${date.day} ${_monthLabel(date)}',
+                        style: TextStyle(
+                          color: palette.text2,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 7),
+                  const Spacer(),
                   Text(
                     displayName(item.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: TextStyle(
+                      color: palette.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   AmountText(
                     item.amountPaise,
                     maxLines: 1,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+                    style: TextStyle(
+                      color: palette.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
@@ -432,82 +436,83 @@ class _SubscriptionHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppTheme.homePaletteOf(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: palette.surfaceAlt,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Monthly cost',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.text2,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            formatMoney(monthly),
+            style: theme.textTheme.headlineLarge?.copyWith(
+              color: palette.text,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${formatMoney(yearly)} per year · ${formatMoney((yearly / 365).round())} per day',
+            style: theme.textTheme.bodySmall?.copyWith(color: palette.text2),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryFigure(
+                  label: 'Renewed this month',
+                  amount: renewed,
+                ),
+              ),
+              Container(width: 1, height: 32, color: palette.line),
+              const SizedBox(width: 14),
+              Expanded(
+                child: _SummaryFigure(label: 'Still to come', amount: upcoming),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryFigure extends StatelessWidget {
+  const _SummaryFigure({required this.label, required this.amount});
+  final String label;
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.homePaletteOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'MONTHLY RECURRING',
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: palette.text2, fontSize: 11),
+        ),
+        const SizedBox(height: 2),
+        AmountText(
+          amount,
+          style: TextStyle(
+            color: palette.text,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          formatMoney(monthly),
-          style: theme.textTheme.headlineLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          '${formatMoney(yearly)} per year  ·  ${formatMoney((yearly / 365).round())} per day',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 22),
-        Row(
-          children: [
-            Text(
-              'This month',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              '${formatMoney(renewed)} renewed',
-              style: theme.textTheme.labelSmall,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: SizedBox(
-            height: 8,
-            child: Row(
-              children: [
-                if (renewed > 0)
-                  Expanded(
-                    flex: renewed,
-                    child: ColoredBox(
-                      color: AppTheme.colorsOf(context).subscriptions,
-                    ),
-                  ),
-                if (upcoming > 0)
-                  Expanded(
-                    flex: upcoming,
-                    child: ColoredBox(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                    ),
-                  ),
-                if (renewed + upcoming == 0)
-                  Expanded(
-                    child: ColoredBox(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          '${formatMoney(upcoming)} still to come',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
@@ -632,7 +637,7 @@ class _SubscriptionRow extends StatelessWidget {
           return false;
         }
       },
-      child: FinanceTonalTile(
+      child: _SubscriptionListTile(
         onTap: () => openFinanceSheet(
           context,
           _SubscriptionDetailSheet(item: item, hostContext: context),
@@ -666,7 +671,7 @@ class _SubscriptionRow extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
             Align(
               alignment: Alignment.centerLeft,
               child: StatusPill(
@@ -678,7 +683,7 @@ class _SubscriptionRow extends StatelessWidget {
                     : AppTheme.colorsOf(context).secondaryText,
               ),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 3),
             Text(
               formatDate(due),
               style: theme.textTheme.labelSmall?.copyWith(
@@ -720,29 +725,6 @@ class _SubscriptionRow extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 7),
-              MiniProgressRing(
-                progress: item.status == SubscriptionStatus.active
-                    ? 1 - days.clamp(0, 30) / 30
-                    : 0,
-                size: 42,
-                strokeWidth: 3,
-                child: Center(
-                  child: Text(
-                    item.status != SubscriptionStatus.active
-                        ? '—'
-                        : days < 0
-                        ? '!'
-                        : days > 99
-                        ? '99+'
-                        : '${days}d',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -771,6 +753,43 @@ class _SubscriptionRow extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _SubscriptionListTile extends StatelessWidget {
+  const _SubscriptionListTile({
+    required this.leading,
+    required this.content,
+    required this.trailing,
+    required this.onTap,
+  });
+  final Widget leading, content, trailing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.homePaletteOf(context);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          child: Row(
+            children: [
+              leading,
+              const SizedBox(width: 12),
+              Expanded(child: content),
+              const SizedBox(width: 8),
+              trailing,
+              Icon(Icons.chevron_right_rounded, size: 19, color: palette.text3),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SubscriptionDetailSheet extends ConsumerWidget {

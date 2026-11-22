@@ -136,6 +136,7 @@ void main() {
       expect(find.text(formatDate(selectedDate)), findsOneWidget);
       await tester.drag(find.byType(ListView).last, const Offset(0, -700));
       await tester.pumpAndSettle();
+      await reveal(tester, find.text('Music'));
       await tester.tap(find.text('Music'));
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView).last, const Offset(0, -500));

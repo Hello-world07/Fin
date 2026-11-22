@@ -28,7 +28,7 @@ class FinKeepApp extends ConsumerWidget {
     final privacy = ref.watch(privacyModeProvider);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'FinKeep',
+      title: 'Fynara',
       themeMode: themeMode,
       themeAnimationDuration: const Duration(milliseconds: 200),
       themeAnimationCurve: Curves.easeInOut,

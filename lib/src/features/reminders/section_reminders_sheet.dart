@@ -158,7 +158,7 @@ class _SectionReminderSheetState extends ConsumerState<_SectionReminderSheet> {
     builder: (dialog) => AlertDialog(
       title: const Text('Battery settings'),
       content: const Text(
-        'Allow unrestricted battery use and autostart for FinKeep. On Realme/Oppo and Xiaomi, check app battery and autostart settings. On Samsung, remove FinKeep from sleeping apps.',
+        'Allow unrestricted battery use and autostart for Fynara. On Realme/Oppo and Xiaomi, check app battery and autostart settings. On Samsung, remove Fynara from sleeping apps.',
       ),
       actions: [
         TextButton(

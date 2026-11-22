@@ -799,7 +799,7 @@ class FinanceRepository {
     final hideAmounts = privacy.any((row) => row.value == 'true');
     await _localReminders.scheduleReminder(
       id: _dailyBriefId,
-      title: 'FinKeep morning brief',
+      title: 'Fynara morning brief',
       body:
           '${due.length} payments due this week${hideAmounts ? '' : ', ${formatMoneyUnmasked(amount)}'}.',
       when: next,
@@ -2577,7 +2577,7 @@ class PdfExportService {
       await rootBundle.load('assets/fonts/PlusJakartaSans-400.ttf'),
     );
     final document = pw.Document(
-      title: 'FinKeep export',
+      title: 'Fynara export',
       theme: pw.ThemeData.withFont(base: font),
     );
     document.addPage(
@@ -2585,7 +2585,7 @@ class PdfExportService {
         pageTheme: const pw.PageTheme(margin: pw.EdgeInsets.all(28)),
         build: (context) => [
           pw.Text(
-            'FinKeep Financial Export',
+            'Fynara Financial Export',
             style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 4),
@@ -2736,7 +2736,7 @@ class PdfExportService {
   Future<void> shareExport() async {
     final file = await exportPdf();
     await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], text: 'FinKeep PDF export'),
+      ShareParams(files: [XFile(file.path)], text: 'Fynara PDF export'),
     );
   }
 

@@ -654,7 +654,7 @@ class _AskFinKeepSheetState extends ConsumerState<AskFinKeepSheet> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Ask FinKeep',
+                          'Ask Fynara',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),

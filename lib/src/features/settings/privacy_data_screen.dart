@@ -9,15 +9,15 @@ const privacyPolicyUrl = 'https://example.com/finkeep/privacy-policy';
 const privacyPolicySections = <(String, String)>[
   (
     'Your data',
-    'FinKeep stores EMIs, installments, money records, repayments, subscriptions, activity and settings on this phone. The SQLite database is in private app documents storage. The PIN hash and backup password are in secure storage. Chat messages stay in memory for the session. No account is required.',
+    'Fynara stores EMIs, installments, money records, repayments, subscriptions, activity and settings on this phone. The SQLite database is in private app documents storage. The PIN hash and backup password are in secure storage. Chat messages stay in memory for the session. No account is required.',
   ),
   (
     'What can leave the phone',
-    'FinKeep does not send finance records to an app server and has no analytics, ads or crash-reporting SDK. Backups saved to your chosen folder can run automatically after you opt in; a cloud folder provider may sync them. PDF and CSV exports and shares leave the app only when you start them. Opening the policy link uses your browser.',
+    'Fynara does not send finance records to an app server and has no analytics, ads or crash-reporting SDK. Backups saved to your chosen folder can run automatically after you opt in; a cloud folder provider may sync them. PDF and CSV exports and shares leave the app only when you start them. Opening the policy link uses your browser.',
   ),
   (
     'Voice input',
-    'Voice input asks Android for on-device recognition and uses the microphone only when you start listening. Availability depends on installed language packs. Android speech services may process or send audio to their provider, including Google; FinKeep cannot verify the provider behavior.',
+    'Voice input asks Android for on-device recognition and uses the microphone only when you start listening. Availability depends on installed language packs. Android speech services may process or send audio to their provider, including Google; Fynara cannot verify the provider behavior.',
   ),
   (
     'Permissions',
@@ -29,7 +29,7 @@ const privacyPolicySections = <(String, String)>[
   ),
   (
     'Guidance',
-    'FinKeep calculations and assistant answers use local data and are not financial advice.',
+    'Fynara calculations and assistant answers use local data and are not financial advice.',
   ),
 ];
 

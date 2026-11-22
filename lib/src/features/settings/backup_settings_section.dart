@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/app_lock.dart';
+import '../../core/app_theme.dart';
 import '../../core/providers.dart';
 import '../../data/backup_codec.dart';
 import '../../data/backup_service.dart';
@@ -29,17 +30,19 @@ class BackupReminderBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(backupStatusProvider).valueOrNull;
     if (status == null || !status.needsReminder) return const SizedBox.shrink();
+    final palette = AppTheme.homePaletteOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Material(
-        color: Theme.of(context).colorScheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: palette.surfaceAlt,
+        borderRadius: BorderRadius.circular(16),
         child: ListTile(
-          leading: const Icon(Icons.backup_outlined),
+          leading: Icon(Icons.backup_outlined, color: palette.text2),
           title: Text(
             status.lastAt == null
                 ? 'Your data has not been backed up'
                 : 'Your last backup is over 7 days old',
+            style: TextStyle(fontSize: 13, color: palette.text),
           ),
           trailing: TextButton(
             onPressed: onBackUp,
@@ -246,7 +249,7 @@ Future<bool?> _showChooseFolderSheet(BuildContext context) {
           ),
           const SizedBox(height: 8),
           const Text(
-            'FinKeep will save future backups there without opening a file picker.',
+            'Fynara will save future backups there without opening a file picker.',
           ),
           const SizedBox(height: 20),
           FilledButton.icon(

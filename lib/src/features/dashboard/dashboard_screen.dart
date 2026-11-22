@@ -195,13 +195,41 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'FinKeep',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontSize: 28,
-                    color: palette.brand,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: OverflowBox(
+                          maxWidth: 64,
+                          maxHeight: 64,
+                          child: Image.asset(
+                            'assets/images/fynara_mark.png',
+                            width: 64,
+                            height: 64,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Fynara',
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                fontSize: 28,
+                                color: palette.text,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
                   '$greeting · ${formatShortDate(now, today: now)}',
@@ -352,36 +380,78 @@ class _FirstRun extends StatelessWidget {
         _Band(
           child: _Card(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Add your first EMI, loan or subscription',
-                  style: _title(context),
+                Text('Start tracking', style: _title(context)),
+                const SizedBox(height: 8),
+                _FirstRunAction(
+                  icon: Icons.account_balance_outlined,
+                  label: 'Add an EMI',
+                  onTap: () => openEmiEntryFlow(context),
                 ),
-                const SizedBox(height: 16),
-                FilledButton.tonal(
-                  onPressed: () => openEmiEntryFlow(context),
-                  child: const Text('Add EMI'),
-                ),
-                FilledButton.tonal(
-                  onPressed: () => openFinanceSheet(
+                _FirstRunAction(
+                  icon: Icons.swap_horiz_rounded,
+                  label: 'Add money given or borrowed',
+                  onTap: () => openFinanceSheet(
                     context,
                     const MoneyFormSheet(
                       initialDirection: MoneyDirection.borrowed,
                     ),
                   ),
-                  child: const Text('Add loan'),
                 ),
-                FilledButton.tonal(
-                  onPressed: () =>
+                _FirstRunAction(
+                  icon: Icons.autorenew_rounded,
+                  label: 'Add a subscription',
+                  onTap: () =>
                       openFinanceSheet(context, const SubscriptionFormSheet()),
-                  child: const Text('Add subscription'),
                 ),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FirstRunAction extends StatelessWidget {
+  const _FirstRunAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppTheme.homePaletteOf(context);
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Icon(icon, size: 21, color: palette.text2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: palette.text,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 15,
+              color: palette.text2,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1854,11 +1924,33 @@ class _DebtProgressRingState extends State<_DebtProgressRing>
       child: AnimatedBuilder(
         animation: _grow,
         child: Center(
-          child: Text(
-            '${widget.percentage}% paid',
-            style: _label(
-              context,
-            )?.copyWith(color: palette.text, fontWeight: FontWeight.w700),
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${widget.percentage}%',
+                    style: _label(context)?.copyWith(
+                      color: palette.text,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      height: 1,
+                    ),
+                  ),
+                  Text(
+                    'paid',
+                    style: _label(context)?.copyWith(
+                      color: palette.text2,
+                      fontSize: 10,
+                      height: 1.1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
         builder: (context, child) => CustomPaint(

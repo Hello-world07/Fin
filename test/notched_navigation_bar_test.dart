@@ -30,7 +30,7 @@ void main() {
             'EMIs',
             'Money',
             'Bills',
-            'Ask FinKeep',
+            'Ask Fynara',
             'Add record',
           ])
             tester.getRect(find.byTooltip(label)),
@@ -159,7 +159,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(selected, 3);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.byTooltip('Ask FinKeep'));
+        await tester.tap(find.byTooltip('Ask Fynara'));
         await tester.pumpAndSettle();
         expect(asks, 1);
       },

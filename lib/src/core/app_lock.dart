@@ -542,7 +542,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
     try {
       final ok = await AppLockSession.instance.keepUnlocked(
         () => _auth.authenticate(
-          localizedReason: 'Unlock FinKeep',
+          localizedReason: 'Unlock Fynara',
           biometricOnly: true,
         ),
       );
@@ -564,7 +564,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       builder: (dialogContext) => AlertDialog(
         title: const Text('Forgot your PIN?'),
         content: const Text(
-          'FinKeep cannot recover your PIN. The only reset is clearing app data in Android Settings, which permanently removes local records. After reopening FinKeep, use Restore from backup to recover a saved file. Continue to Android app settings?',
+          'Fynara cannot recover your PIN. The only reset is clearing app data in Android Settings, which permanently removes local records. After reopening Fynara, use Restore from backup to recover a saved file. Continue to Android app settings?',
         ),
         actions: [
           TextButton(
@@ -633,7 +633,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Unlock FinKeep',
+                    'Unlock Fynara',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),

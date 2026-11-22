@@ -64,7 +64,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      final homeContext = tester.element(find.text('FinKeep'));
+      final homeContext = tester.element(find.text('Fynara'));
       final palette = AppTheme.homePaletteOf(homeContext);
       expect(
         palette.brand,
