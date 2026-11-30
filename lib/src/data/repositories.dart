@@ -237,6 +237,42 @@ class ReminderItem {
   final bool isNextInstallment;
 }
 
+({String body, List<String> lines}) dailyBriefNotificationContent(
+  Iterable<ReminderItem> items, {
+  required DateTime briefDate,
+  required bool hideAmounts,
+}) {
+  final firstDay = dateOnly(briefDate);
+  final lastDay = firstDay.add(const Duration(days: 6));
+  final due =
+      items
+          .where(
+            (item) =>
+                item.status != ReminderStatus.completed &&
+                !dateOnly(item.dueAt).isBefore(firstDay) &&
+                !dateOnly(item.dueAt).isAfter(lastDay),
+          )
+          .toList()
+        ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+  final amount = due.fold<int>(0, (sum, item) => sum + item.amountPaise);
+  final body = due.isEmpty
+      ? 'No payments due this week.'
+      : '${due.length} payment${due.length == 1 ? '' : 's'} due this week'
+            '${hideAmounts ? '' : ', ${formatMoneyUnmasked(amount)}'}.';
+  final lines = <String>[
+    for (final item in due.take(5))
+      '${formatShortDate(item.dueAt, today: briefDate)} · '
+          '${switch (item.entityType) {
+            'emi' => 'EMI',
+            'subscription' => 'Bill',
+            _ => 'Money',
+          }} · ${item.title}'
+          '${hideAmounts ? '' : ' · ${formatMoneyUnmasked(item.amountPaise)}'}',
+    if (due.length > 5) '${due.length - 5} more due this week',
+  ];
+  return (body: body, lines: lines);
+}
+
 class SubscriptionExtra {
   const SubscriptionExtra({
     this.trialEndsOn,
@@ -782,26 +818,22 @@ class FinanceRepository {
       setting.minute,
     );
     if (!next.isAfter(now)) next = next.add(const Duration(days: 1));
-    final through = DateTime(now.year, now.month, now.day + 7);
-    final due = (await reminders(attentionOnly: false))
-        .where(
-          (item) =>
-              !dateOnly(item.dueAt).isBefore(dateOnly(now)) &&
-              !dateOnly(item.dueAt).isAfter(through),
-        )
-        .toList();
-    final amount = due.fold<int>(0, (sum, item) => sum + item.amountPaise);
     final privacy =
         await (db.select(db.settings)..where(
               (row) => row.key.isIn(['privacy.mode', 'privacy.hideOnOpen']),
             ))
             .get();
     final hideAmounts = privacy.any((row) => row.value == 'true');
+    final content = dailyBriefNotificationContent(
+      await reminders(attentionOnly: false),
+      briefDate: next,
+      hideAmounts: hideAmounts,
+    );
     await _localReminders.scheduleReminder(
       id: _dailyBriefId,
       title: 'Fynara morning brief',
-      body:
-          '${due.length} payments due this week${hideAmounts ? '' : ', ${formatMoneyUnmasked(amount)}'}.',
+      body: content.body,
+      expandedLines: content.lines,
       when: next,
       repeatDaily: true,
     );

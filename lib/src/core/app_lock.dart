@@ -19,14 +19,12 @@ class AppLockSettings {
   const AppLockSettings({
     this.enabled = false,
     this.biometricEnabled = false,
-    this.autoBiometric = false,
     this.secureScreen = false,
     this.delay = AutoLockDelay.oneMinute,
   });
 
   final bool enabled;
   final bool biometricEnabled;
-  final bool autoBiometric;
   final bool secureScreen;
   final AutoLockDelay delay;
 }
@@ -84,7 +82,6 @@ final appLockSettingsProvider = FutureProvider<AppLockSettings>((ref) async {
   return AppLockSettings(
     enabled: values['privacy.appLock.enabled'] == 'true',
     biometricEnabled: values['privacy.appLock.biometric'] == 'true',
-    autoBiometric: values['privacy.appLock.autoBiometric'] == 'true',
     secureScreen: values['privacy.appLock.secureScreen'] == 'true',
     delay: AutoLockDelay.values.firstWhere(
       (item) => item.name == values['privacy.appLock.delay'],
@@ -326,7 +323,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   bool _settingsFailed = false;
   bool _enabled = false;
   bool _biometric = false;
-  bool _autoBiometric = false;
+  bool _biometricPromptedForLock = false;
   AutoLockDelay _delay = AutoLockDelay.oneMinute;
   int _pinLength = 6;
   bool _legacyPinLength = false;
@@ -379,6 +376,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
         setState(() {
           _locked = true;
           _entry = '';
+          _biometricPromptedForLock = false;
         });
       }
       unawaited(_readSettings(lockImmediately: shouldLock));
@@ -408,12 +406,10 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       } catch (_) {
         // The PIN screen remains available even if secure-window control fails.
       }
-      final wasLocked = _locked;
       setState(() {
         _settingsFailed = false;
         _enabled = values['privacy.appLock.enabled'] == 'true';
         _biometric = false;
-        _autoBiometric = values['privacy.appLock.autoBiometric'] == 'true';
         _delay = AutoLockDelay.values.firstWhere(
           (item) => item.name == values['privacy.appLock.delay'],
           orElse: () => AutoLockDelay.oneMinute,
@@ -438,7 +434,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
         });
       }
       if (biometricEnabled) {
-        unawaited(_readBiometrics(autoPrompt: !wasLocked && _locked));
+        unawaited(_readBiometrics(autoPrompt: lockImmediately && _locked));
       }
     } catch (_) {
       if (mounted) {
@@ -463,8 +459,11 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
     }
     if (!mounted) return;
     setState(() => _biometric = available);
-    if (autoPrompt && available && _autoBiometric && _locked) {
-      unawaited(_unlockBiometric());
+    if (autoPrompt && available && _locked && !_biometricPromptedForLock) {
+      _biometricPromptedForLock = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _locked && !_busy) unawaited(_unlockBiometric());
+      });
     }
   }
 

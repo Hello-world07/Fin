@@ -57,7 +57,7 @@ class LocalReminderService {
     }
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_fynara_notification'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -168,6 +168,7 @@ class LocalReminderService {
     FinanceReminderType type = FinanceReminderType.money,
     String? payload,
     bool repeatDaily = false,
+    List<String> expandedLines = const [],
   }) async {
     await initialize();
     if (!when.isAfter(DateTime.now())) return;
@@ -191,6 +192,13 @@ class LocalReminderService {
           importance: Importance.high,
           priority: Priority.high,
           visibility: NotificationVisibility.secret,
+          styleInformation: expandedLines.isEmpty
+              ? null
+              : InboxStyleInformation(
+                  expandedLines,
+                  contentTitle: title,
+                  summaryText: body,
+                ),
           actions: payload == null
               ? const []
               : const [

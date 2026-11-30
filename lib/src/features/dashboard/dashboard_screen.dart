@@ -199,18 +199,31 @@ class _Header extends StatelessWidget {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: OverflowBox(
-                          maxWidth: 64,
-                          maxHeight: 64,
-                          child: Image.asset(
-                            'assets/images/fynara_mark.png',
-                            width: 64,
-                            height: 64,
-                          ),
-                        ),
+                      child: AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        child: Theme.of(context).brightness == Brightness.dark
+                            ? Image.asset(
+                                'assets/images/fynara_mark_dark.png',
+                                key: const ValueKey('dark-logo'),
+                                width: 32,
+                                height: 32,
+                              )
+                            : SizedBox(
+                                key: const ValueKey('light-logo'),
+                                width: 32,
+                                height: 32,
+                                child: OverflowBox(
+                                  maxWidth: 64,
+                                  maxHeight: 64,
+                                  child: Image.asset(
+                                    'assets/images/fynara_mark.png',
+                                    width: 64,
+                                    height: 64,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                     const SizedBox(width: 8),

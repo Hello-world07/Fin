@@ -252,7 +252,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: Icons.fingerprint,
               title: 'Unlock with fingerprint / face',
               subtitle: biometricsAvailable
-                  ? 'Use enrolled biometrics'
+                  ? 'Prompts automatically; PIN is always available'
                   : 'No enrolled biometrics available',
               trailing: Switch.adaptive(
                 value: lock.biometricEnabled && biometricsAvailable,
@@ -261,19 +261,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     : _toggleBiometrics,
               ),
             ),
-            if (lock.biometricEnabled && biometricsAvailable)
-              SettingsRow(
-                icon: Icons.touch_app_outlined,
-                title: 'Ask for fingerprint automatically',
-                subtitle: 'Off by default; PIN remains available',
-                trailing: Switch.adaptive(
-                  value: lock.autoBiometric,
-                  onChanged: (value) => _setLockOption(
-                    'privacy.appLock.autoBiometric',
-                    value.toString(),
-                  ),
-                ),
-              ),
             SettingsRow(
               icon: Icons.password_outlined,
               title: 'Change PIN',
@@ -636,13 +623,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'privacy.appLock.biometric',
       enabled.toString(),
     );
-    if (!enabled) {
-      await _writeSetting(
-        ref.read(databaseProvider),
-        'privacy.appLock.autoBiometric',
-        'false',
-      );
-    }
     ref.invalidate(appLockSettingsProvider);
   });
 

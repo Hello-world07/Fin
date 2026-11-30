@@ -4385,6 +4385,9 @@ class _EmiRow extends StatelessWidget {
     final nameColor = Color.lerp(color, tokens.text, dark ? .58 : 0)!;
     final outstandingColor = AppTheme.homePaletteOf(context).brand;
     final next = detail.nextUnpaidInstallment;
+    final progressVerb = detail.category == EmiCategory.givenToFriends
+        ? 'received'
+        : 'paid';
     final amount = completed
         ? detail.paidPaise
         : detail.amountForInstallment(next!.number);
@@ -4541,9 +4544,7 @@ class _EmiRow extends StatelessWidget {
                         child: Text(
                           completed
                               ? 'All ${emi.tenureMonths} paid'
-                              : detail.remainingInstallments == 1
-                              ? 'Last EMI'
-                              : '${detail.remainingInstallments} EMIs left${detail.paidInstallments > 0 ? ' · ${detail.paidInstallments} paid' : ''}',
+                              : '${detail.paidInstallments}/${emi.tenureMonths} $progressVerb · ${detail.remainingInstallments == 1 ? 'Last EMI' : '${detail.remainingInstallments} EMIs left'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: completed || detail.remainingInstallments == 1
@@ -4567,7 +4568,7 @@ class _EmiRow extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${_emiName(emi.name)}, ${detail.remainingInstallments} EMIs left of ${emi.tenureMonths}, ${formatMoney(_wholeRupees(emi.emiAmountPaise))} per month${completed ? '' : ', ${formatMoney(_wholeRupees(detail.remainingBalancePaise))} outstanding'}',
+          '${_emiName(emi.name)}, ${detail.paidInstallments} of ${emi.tenureMonths} installments $progressVerb, ${detail.remainingInstallments} left, ${formatMoney(_wholeRupees(emi.emiAmountPaise))} per month${completed ? '' : ', ${formatMoney(_wholeRupees(detail.remainingBalancePaise))} outstanding'}',
       child: _EmiRowGesture(
         scrolling: scrolling,
         onLongPress: onLongPress,
