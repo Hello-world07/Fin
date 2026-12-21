@@ -6945,10 +6945,14 @@ class _EmiFormSheetState extends ConsumerState<EmiFormSheet> {
       });
       return;
     }
+    final hasPaidHistory =
+        detail != null &&
+        (detail.payments.isNotEmpty || detail.emi.initialPaidInstallments > 0);
     final startDate =
         widget.emi != null &&
-            dateOnly(_due) ==
-                dateOnly(_loadedNextDue ?? widget.emi!.nextDueDate)
+            (hasPaidHistory ||
+                dateOnly(_due) ==
+                    dateOnly(_loadedNextDue ?? widget.emi!.nextDueDate))
         ? widget.emi!.startDate
         : _due;
     final item = EmisCompanion(

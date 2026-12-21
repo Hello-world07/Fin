@@ -795,12 +795,25 @@ class LocalBackupService {
       final temporaryName = '$name.${now.microsecondsSinceEpoch}.pending';
       SafDocumentFile? pending;
       try {
-        pending = await _saf.writeFileBytes(
-          config.folderUri!,
-          temporaryName,
-          'application/octet-stream',
-          bytes,
-        );
+        try {
+          pending = await _saf.writeFileBytes(
+            config.folderUri!,
+            temporaryName,
+            'application/octet-stream',
+            bytes,
+          );
+        } on SafException catch (error) {
+          if (error is SafPermissionException ||
+              error is SafNotFoundException ||
+              error.message.toLowerCase().contains('not a directory') ||
+              error.message.toLowerCase().contains("isn't a directory")) {
+            await _clearSavedFolder();
+            throw const BackupFolderUnavailableException();
+          }
+          throw const FormatException(
+            'Could not write to the backup folder. Check available space or choose another folder.',
+          );
+        }
         final verifiedBytes = await _saf.readFileBytes(pending.uri);
         final verified = await inspectBytes(verifiedBytes, password: password);
         if (verified.dataChecksum != document.dataChecksum) {
@@ -1020,7 +1033,7 @@ class LocalBackupService {
         await _clearSavedFolder();
         return false;
       }
-      final available = await _saf.stat(config.folderUri!) != null;
+      final available = (await _saf.stat(config.folderUri!))?.isDir == true;
       if (!available) await _clearSavedFolder();
       return available;
     } catch (_) {

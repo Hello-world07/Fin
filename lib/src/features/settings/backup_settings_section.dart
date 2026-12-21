@@ -225,8 +225,13 @@ Future<void> showCreateBackupFlow(BuildContext context, WidgetRef ref) async {
     if (!context.mounted) return;
     final choose = await _showChooseFolderSheet(context);
     if (choose != true || !context.mounted) return;
-    if (await service.chooseBackupFolder() && context.mounted) {
-      final result = await service.saveNow();
+    if (await AppLockSession.instance.keepUnlocked(
+          service.chooseBackupFolder,
+        ) &&
+        context.mounted) {
+      final result = await AppLockSession.instance.keepUnlocked(
+        service.saveNow,
+      );
       if (!context.mounted) return;
       ref.invalidate(backupStatusProvider);
       _showBackupResult(context, result);

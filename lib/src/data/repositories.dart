@@ -124,20 +124,42 @@ class EmiDetail {
     ],
   );
 
-  List<EmiInstallment> get installments => buildEmiInstallments(
-    startDate: emi.startDate,
-    tenure: emi.tenureMonths,
-    frequency: emi.frequency,
-    alreadyPaidCount: emi.initialPaidInstallments,
-    paidInstallmentNumbers: {
-      for (final entry in paidByInstallment.entries)
-        if (entry.value >= amountForInstallment(entry.key)) entry.key,
-      ...Iterable<int>.generate(
-        emi.initialPaidInstallments,
-        (index) => index + 1,
-      ),
-    },
-  );
+  List<EmiInstallment> get installments {
+    final scheduled = buildEmiInstallments(
+      startDate: emi.startDate,
+      tenure: emi.tenureMonths,
+      frequency: emi.frequency,
+      alreadyPaidCount: emi.initialPaidInstallments,
+      paidInstallmentNumbers: {
+        for (final entry in paidByInstallment.entries)
+          if (entry.value >= amountForInstallment(entry.key)) entry.key,
+        ...Iterable<int>.generate(
+          emi.initialPaidInstallments,
+          (index) => index + 1,
+        ),
+      },
+    );
+    final firstUnpaid = scheduled.indexWhere((item) => !item.isPaid);
+    if (firstUnpaid < 0 ||
+        dateOnly(scheduled[firstUnpaid].dueDate) == dateOnly(emi.nextDueDate)) {
+      return scheduled;
+    }
+    return [
+      for (var index = 0; index < scheduled.length; index++)
+        if (index < firstUnpaid || scheduled[index].isPaid)
+          scheduled[index]
+        else
+          EmiInstallment(
+            number: scheduled[index].number,
+            dueDate: emiInstallmentDueDate(
+              emi.nextDueDate,
+              index - firstUnpaid + 1,
+              emi.frequency,
+            ),
+            isPaid: false,
+          ),
+    ];
+  }
 
   EmiInstallment? get nextUnpaidInstallment {
     for (final installment in installments) {
@@ -1683,7 +1705,11 @@ class FinanceRepository {
       paidInstallmentNumbers: paidNumbers,
       alreadyPaidCount: initialPaid,
     ).where((installment) => !installment.isPaid);
-    final nextDueDate = next.isEmpty
+    final preserveNextDueDate =
+        existing != null && item.nextDueDate.present && paidNumbers.isNotEmpty;
+    final nextDueDate = preserveNextDueDate
+        ? item.nextDueDate
+        : next.isEmpty
         ? (item.nextDueDate.present
               ? item.nextDueDate
               : Value(existing!.nextDueDate))
@@ -1824,7 +1850,15 @@ class FinanceRepository {
           ),
         ],
       );
-      final following = updated.nextUnpaidInstallment;
+      EmiInstallment? following;
+      for (final candidate in detail.installments) {
+        if (candidate.number <= emi.initialPaidInstallments) continue;
+        if ((updated.paidByInstallment[candidate.number] ?? 0) <
+            updated.amountForInstallment(candidate.number)) {
+          following = candidate;
+          break;
+        }
+      }
       final completed = following == null;
       await (db.update(db.emis)..where((t) => t.id.equals(emi.id))).write(
         EmisCompanion(
@@ -1945,6 +1979,13 @@ class FinanceRepository {
       if (emi == null || payment == null || await _isEmiArchived(emiId)) {
         return false;
       }
+      final beforePayments = await (db.select(
+        db.emiPayments,
+      )..where((row) => row.emiId.equals(emiId))).get();
+      final previousNext = EmiDetail(
+        emi: emi,
+        payments: beforePayments,
+      ).nextUnpaidInstallment;
       await (db.delete(
         db.emiPayments,
       )..where((t) => t.id.equals(paymentId))).go();
@@ -1955,12 +1996,25 @@ class FinanceRepository {
         emi: emi,
         payments: remainingPayments,
       ).nextUnpaidInstallment;
+      final previousSchedule = buildEmiInstallments(
+        startDate: emi.startDate,
+        tenure: emi.tenureMonths,
+        frequency: emi.frequency,
+        alreadyPaidCount: emi.initialPaidInstallments,
+        paidInstallmentNumbers: const {},
+      );
+      final nextDate =
+          next != null &&
+              previousNext != null &&
+              next.number < previousNext.number
+          ? previousSchedule[next.number - 1].dueDate
+          : next?.dueDate;
       await (db.update(db.emis)..where((t) => t.id.equals(emiId))).write(
         EmisCompanion(
           status: Value(next == null ? EmiStatus.completed : EmiStatus.active),
-          nextDueDate: next == null
+          nextDueDate: nextDate == null
               ? const Value.absent()
-              : Value(next.dueDate),
+              : Value(nextDate),
           updatedAt: Value(DateTime.now()),
         ),
       );

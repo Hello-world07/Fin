@@ -94,6 +94,27 @@ void main() {
     expect((await service.status()).lastError, 'Folder not available');
   });
 
+  test('saved document that is no longer a directory is rejected', () async {
+    saf.folderIsDirectory = false;
+
+    expect(await service.hasUsableFolder(), isFalse);
+    expect((await service.status()).folderUri, isNull);
+  });
+
+  test(
+    'provider directory error clears stale folder without losing data',
+    () async {
+      saf.failWritesAsDirectory = true;
+
+      await expectLater(
+        service.saveNow(),
+        throwsA(isA<BackupFolderUnavailableException>()),
+      );
+      expect((await service.status()).folderUri, isNull);
+      expect(saf.fileNames, isEmpty);
+    },
+  );
+
   test('failed write probe does not store a replacement folder', () async {
     saf.selectedUri = '${FakeSaf.folderUri}%2FFin';
     saf.failWrites = true;
@@ -123,6 +144,8 @@ class FakeSaf extends Saf {
   final Map<String, Uint8List> _bytes = {};
   bool permissionGranted = true;
   bool failWrites = false;
+  bool failWritesAsDirectory = false;
+  bool folderIsDirectory = true;
   String selectedUri = folderUri;
   int writeCount = 0;
   int readCount = 0;
@@ -166,10 +189,10 @@ class FakeSaf extends Saf {
   @override
   Future<SafDocumentFile?> stat(String uri) async {
     if (uri == folderUri && permissionGranted) {
-      return const SafDocumentFile(
+      return SafDocumentFile(
         uri: folderUri,
         name: 'Fin tracker',
-        isDir: true,
+        isDir: folderIsDirectory,
         length: 0,
         lastModified: 0,
       );
@@ -190,6 +213,12 @@ class FakeSaf extends Saf {
     bool overwrite = false,
     bool append = false,
   }) async {
+    if (failWritesAsDirectory) {
+      throw const SafIoException(
+        folderUri,
+        "Parent document isn't a directory",
+      );
+    }
     if (failWrites) throw const FormatException('Provider rejected write');
     writeCount++;
     final uri = '$folderUri/file/${_nextId++}';

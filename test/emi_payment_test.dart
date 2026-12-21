@@ -307,6 +307,43 @@ void main() {
   });
 
   test(
+    'due date extension keeps paid history and moves future installments',
+    () async {
+      final id = await createEmi();
+      final first = await repo.emiDetail(id);
+      expect(
+        await repo.markEmiPaid(
+          id,
+          expectedDueDate: first.nextUnpaidInstallment!.dueDate,
+        ),
+        isTrue,
+      );
+      final before = await repo.emiDetail(id);
+      await repo.saveEmi(
+        EmisCompanion(id: Value(id), nextDueDate: Value(DateTime(2027, 1, 15))),
+      );
+
+      final after = await repo.emiDetail(id);
+      expect(after.payments, hasLength(before.payments.length));
+      expect(after.emi.startDate, before.emi.startDate);
+      expect(
+        after.installments.first.dueDate,
+        before.installments.first.dueDate,
+      );
+      expect(after.nextUnpaidInstallment!.dueDate, DateTime(2027, 1, 15));
+      expect(after.installments[2].dueDate, DateTime(2027, 2, 15));
+      expect(
+        await repo.markEmiPaid(id, expectedDueDate: DateTime(2027, 1, 15)),
+        isTrue,
+      );
+      expect(
+        (await repo.emiDetail(id)).nextUnpaidInstallment!.dueDate,
+        DateTime(2027, 2, 15),
+      );
+    },
+  );
+
+  test(
     'EMI schedule selects first unpaid installment before any payment',
     () async {
       final id = await repo.saveEmi(

@@ -51,8 +51,6 @@ class SubscriptionsScreen extends ConsumerStatefulWidget {
 }
 
 class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
-  bool _showCancelled = false;
-
   @override
   Widget build(BuildContext context) {
     final repo = ref.watch(financeRepositoryProvider);
@@ -61,7 +59,7 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
       body: Column(
         children: [
           ScreenHeader(
-            title: const Text('Subscriptions'),
+            title: const Text('Bills'),
             actions: const [
               SectionReminderButton(type: FinanceReminderType.subscription),
             ],
@@ -172,32 +170,8 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                           ? item
                           : best,
                     );
-                final builders = <WidgetBuilder>[
-                  (_) => _SubscriptionHero(
-                    monthly: monthly,
-                    yearly: yearly,
-                    renewed: renewed,
-                    upcoming: upcoming,
-                  ),
-                ];
-                if (radar.isNotEmpty) {
-                  builders.add((_) => const SizedBox(height: 22));
-                  builders.add((_) => const _ListHeading('Upcoming renewals'));
-                  builders.add((_) => const SizedBox(height: 10));
-                  builders.add(
-                    (_) => _RenewalRadar(
-                      events: radar,
-                      onOpen: (item) => openFinanceSheet(
-                        context,
-                        _SubscriptionDetailSheet(
-                          item: item,
-                          hostContext: context,
-                        ),
-                      ),
-                    ),
-                  );
-                }
-                void addRows(List<Subscription> section) {
+                List<Widget> rowsFor(List<Subscription> section) {
+                  final rows = <Widget>[];
                   final grouped = <DueListGroup, List<Subscription>>{};
                   for (final item in section) {
                     grouped
@@ -208,12 +182,12 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     final groupItems = grouped[group];
                     if (groupItems == null || groupItems.isEmpty) continue;
                     groupItems.sort((a, b) => due(a).compareTo(due(b)));
-                    builders.add((_) => DueListHeader(group.label));
+                    rows.add(DueListHeader(group.label));
                     for (final item in groupItems) {
-                      builders.add(
-                        (_) => Padding(
+                      rows.add(
+                        Padding(
                           key: ValueKey('subscription:${item.id}'),
-                          padding: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.only(bottom: 4),
                           child: _SubscriptionRow(
                             item: item,
                             due: due(item),
@@ -224,60 +198,27 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                       );
                     }
                   }
+                  return rows;
                 }
 
-                builders.add((_) => const SizedBox(height: 22));
-                builders.add((_) => _ListHeading('Active (${active.length})'));
-                if (active.isEmpty) {
-                  builders.add(
-                    (_) => const _SectionEmpty('No active subscriptions'),
-                  );
-                } else {
-                  addRows(active);
-                }
-                builders.add((_) => const SizedBox(height: 22));
-                builders.add((_) => _ListHeading('Paused (${paused.length})'));
-                if (paused.isEmpty) {
-                  builders.add((_) => const _SectionEmpty('Nothing paused'));
-                } else {
-                  addRows(paused);
-                }
-                if (cancelled.isNotEmpty) {
-                  builders.add((_) => const SizedBox(height: 22));
-                  builders.add(
-                    (_) => InkWell(
-                      onTap: () =>
-                          setState(() => _showCancelled = !_showCancelled),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _ListHeading(
-                              'Cancelled (${cancelled.length})',
-                            ),
-                          ),
-                          Icon(
-                            _showCancelled
-                                ? Icons.keyboard_arrow_up
-                                : Icons.keyboard_arrow_down,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                  if (_showCancelled) addRows(cancelled);
-                }
+                final activeContent = <Widget>[
+                  if (active.isEmpty)
+                    const _SectionEmpty('No active subscriptions')
+                  else
+                    ...rowsFor(active),
+                ];
                 if (active
                         .map((item) => item.category ?? 'Other')
                         .toSet()
                         .length >
                     1) {
-                  builders.add((_) => const SizedBox(height: 28));
-                  builders.add((_) => _CategoryBreakdown(items: active));
+                  activeContent.add(const SizedBox(height: 24));
+                  activeContent.add(_CategoryBreakdown(items: active));
                 }
                 if (largest != null) {
-                  builders.add((_) => const SizedBox(height: 20));
-                  builders.add(
-                    (context) => Text(
+                  activeContent.add(const SizedBox(height: 20));
+                  activeContent.add(
+                    Text(
                       'Pausing ${displayName(largest.name)} would save ${formatMoney(monthlyEquivalentPaise(largest.amountPaise, largest.frequency) * 12)} a year',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -285,15 +226,86 @@ class _SubscriptionsScreenState extends ConsumerState<SubscriptionsScreen> {
                     ),
                   );
                 }
-                return ListView.builder(
+                Widget tabList(String key, List<Widget> children) => ListView(
+                  key: PageStorageKey(key),
                   padding: EdgeInsets.fromLTRB(
                     20,
-                    0,
+                    12,
                     20,
                     NotchedNavigationMetrics.contentPadding(context),
                   ),
-                  itemCount: builders.length,
-                  itemBuilder: (context, index) => builders[index](context),
+                  children: children,
+                );
+                return DefaultTabController(
+                  length: 4,
+                  child: Column(
+                    children: [
+                      _SubscriptionHero(
+                        monthly: monthly,
+                        yearly: yearly,
+                        renewed: renewed,
+                        upcoming: upcoming,
+                      ),
+                      TabBar(
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.start,
+                        labelColor: AppTheme.homePaletteOf(context).text,
+                        unselectedLabelColor: AppTheme.homePaletteOf(
+                          context,
+                        ).text2,
+                        indicatorColor: AppTheme.homePaletteOf(context).text,
+                        tabs: const [
+                          Tab(text: 'Upcoming'),
+                          Tab(text: 'Active'),
+                          Tab(text: 'Paused'),
+                          Tab(text: 'Cancelled'),
+                        ],
+                      ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            tabList('bills-upcoming', [
+                              if (radar.isEmpty)
+                                const _SectionEmpty(
+                                  'No renewals in the next 30 days',
+                                )
+                              else ...[
+                                const _ListHeading('Next 30 days'),
+                                const SizedBox(height: 8),
+                                _RenewalRadar(
+                                  events: radar,
+                                  onOpen: (item) => openFinanceSheet(
+                                    context,
+                                    _SubscriptionDetailSheet(
+                                      item: item,
+                                      hostContext: context,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ]),
+                            tabList('bills-active', activeContent),
+                            tabList(
+                              'bills-paused',
+                              paused.isEmpty
+                                  ? [const _SectionEmpty('Nothing paused')]
+                                  : rowsFor(paused),
+                            ),
+                            tabList(
+                              'bills-cancelled',
+                              cancelled.isEmpty
+                                  ? [
+                                      const _SectionEmpty(
+                                        'No cancelled subscriptions',
+                                      ),
+                                    ]
+                                  : rowsFor(cancelled),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -340,68 +352,91 @@ class _RenewalRadar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppTheme.homePaletteOf(context);
-    return SizedBox(
-      height: 100,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: events.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final (item, date) = events[index];
-          final color = _categoryColor(context, item.category);
-          return InkWell(
-            borderRadius: BorderRadius.circular(16),
+    return Column(
+      children: [
+        for (final (item, date) in events)
+          InkWell(
             onTap: () => onOpen(item),
-            child: Container(
-              width: 140,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: palette.surfaceAlt,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.event_outlined, size: 14, color: color),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${date.day} ${_monthLabel(date)}',
-                        style: TextStyle(
-                          color: palette.text2,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  Container(
+                    width: 44,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: palette.surfaceAlt,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${date.day}',
+                            style: TextStyle(
+                              color: palette.text,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            _monthLabel(date),
+                            style: TextStyle(
+                              color: palette.text2,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    displayName(item.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: palette.text,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName(item.name),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.text,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${item.category ?? 'Other'} · ${item.frequency.label}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: palette.text2, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   AmountText(
                     item.amountPaise,
-                    maxLines: 1,
                     style: TextStyle(
                       color: palette.text,
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: palette.text3,
+                  ),
                 ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+      ],
     );
   }
 }
@@ -437,13 +472,8 @@ class _SubscriptionHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppTheme.homePaletteOf(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.surfaceAlt,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -467,7 +497,7 @@ class _SubscriptionHero extends StatelessWidget {
             '${formatMoney(yearly)} per year · ${formatMoney((yearly / 365).round())} per day',
             style: theme.textTheme.bodySmall?.copyWith(color: palette.text2),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -476,7 +506,6 @@ class _SubscriptionHero extends StatelessWidget {
                   amount: renewed,
                 ),
               ),
-              Container(width: 1, height: 32, color: palette.line),
               const SizedBox(width: 14),
               Expanded(
                 child: _SummaryFigure(label: 'Still to come', amount: upcoming),
@@ -643,7 +672,7 @@ class _SubscriptionRow extends StatelessWidget {
           _SubscriptionDetailSheet(item: item, hostContext: context),
         ),
         leading: CircleAvatar(
-          radius: 20,
+          radius: 18,
           backgroundColor: color.withValues(alpha: 0.12),
           child: Text(
             item.name.isEmpty ? '?' : item.name[0].toUpperCase(),
@@ -671,23 +700,15 @@ class _SubscriptionRow extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 5),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: StatusPill(
-                label: item.status == SubscriptionStatus.active
-                    ? relativeDueText(due, today)
-                    : item.status.label,
+            Text(
+              '${item.status == SubscriptionStatus.active ? relativeDueText(due, today) : item.status.label} · ${formatShortDate(due)}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: item.status == SubscriptionStatus.active
                     ? urgency
-                    : AppTheme.colorsOf(context).secondaryText,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              formatDate(due),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: AppTheme.colorsOf(context).secondaryText,
+                    : theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
               ),
             ),
             if (item.status == SubscriptionStatus.paused)
@@ -775,7 +796,7 @@ class _SubscriptionListTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
           child: Row(
             children: [
               leading,
